@@ -22,6 +22,9 @@ namespace BetterValue
             System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
             builder.Services.AddScoped<IExcelParserService, ExcelParserService>();
             builder.Services.AddScoped<HockeyPoissonService>();
+            builder.Services.AddScoped<FixtureCsvParserService>();
+            builder.Services.AddScoped<TennisCsvParserService>();
+            builder.Services.AddScoped<TennisMarkovService>();
 
 
             await builder.Build().RunAsync();

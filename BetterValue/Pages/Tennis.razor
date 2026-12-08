@@ -1,0 +1,331 @@
+﻿@page "/tennis"
+@using BetterValue.Models
+@using BetterValue.Service
+@inject TennisCsvParserService TennisCsvParser
+@inject TennisMarkovService TennisMarkov
+
+<PageTitle>Tennis - BetterValue</PageTitle>
+
+<div class="container py-4">
+    <h2 class="fw-bold mb-3">🎾 Tennis-analys (Serve/Retur-modell)</h2>
+
+    <!-- UPPLADDNING -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <label class="form-label fw-bold">Läs in TennisMyLife CSV-fil(er) (t.ex. 2025.csv & 2026.csv)</label>
+            <InputFile OnChange="HandleFileSelected" multiple accept=".csv" class="form-control" />
+
+            @if (isLoading)
+            {
+                <div class="mt-2 text-primary fw-bold">Läser in matcher och bygger spelarprofiler...</div>
+            }
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <div class="alert alert-danger mt-2 mb-0">@errorMessage</div>
+            }
+            @if (players.Any())
+            {
+                <div class="alert alert-success mt-2 mb-0">
+                    ✅ Inläst: <strong>@totalMatches matcher</strong> och <strong>@players.Count spelare</strong>.
+                    Toursnitt servepoäng:
+                    Hard <strong>@((tourAverages.GetSurfaceServeAvg("Hard") * 100).ToString("F1"))%</strong> |
+                    Clay <strong>@((tourAverages.GetSurfaceServeAvg("Clay") * 100).ToString("F1"))%</strong> |
+                    Grass <strong>@((tourAverages.GetSurfaceServeAvg("Grass") * 100).ToString("F1"))%</strong>
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (players.Any())
+    {
+        <!-- Sökbar spelarlista för alla input-fält -->
+        <datalist id="tennis-players">
+            @foreach (var p in players)
+            {
+                <option value="@p.Name"></option>
+            }
+        </datalist>
+
+        <!-- ENSKILD MATCHKALKYLATOR -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-primary text-white fw-bold">Matchkalkylator</div>
+            <div class="card-body">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold">Spelare 1</label>
+                        <input list="tennis-players" class="form-control" placeholder="Sök spelare..." @bind="selectedPlayer1" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold">Spelare 2</label>
+                        <input list="tennis-players" class="form-control" placeholder="Sök spelare..." @bind="selectedPlayer2" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-bold">Underlag</label>
+                        <select class="form-select" @bind="selectedSurface">
+                            <option value="Hard">Hard</option>
+                            <option value="Clay">Clay (Grus)</option>
+                            <option value="Grass">Grass (Gräs)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-bold">Format</label>
+                        <select class="form-select" @bind="selectedBestOf">
+                            <option value="3">Bäst av 3</option>
+                            <option value="5">Bäst av 5 (GS)</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <button class="btn btn-primary w-100 fw-bold" @onclick="CalculateMatch">Beräkna</button>
+                    </div>
+                </div>
+
+                @if (calcResult != null)
+                {
+                    <div class="row g-3 mt-3 text-center">
+                        <div class="col-md-4">
+                            <div class="p-3 bg-light rounded">
+                                <div class="small text-muted">@selectedPlayer1</div>
+                                <div class="fs-4 fw-bold text-primary">@((calcResult.Player1Win * 100).ToString("F1"))%</div>
+                                <div class="small">Fair odds: <strong>@FormatFairOdds(calcResult.Player1Win)</strong></div>
+                                <div class="small text-muted">Hold: @((calcResult.Player1HoldProb * 100).ToString("F1"))% | @(selectedBestOf == 5 ? "3-0" : "2-0"): @FormatFairOdds(calcResult.Player1StraightSets)</div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="p-3 bg-light rounded">
+                                <div class="small text-muted">Förväntade game</div>
+                                <div class="fs-4 fw-bold">@calcResult.ExpectedTotalGames.ToString("F1")</div>
+                                @{
+                                    double midLine = selectedBestOf == 5 ? 38.5 : 22.5;
+                                }
+                                <div class="small">
+                                    Över @midLine: <strong>@FormatFairOdds(calcResult.OverGamesProb(midLine))</strong> |
+                                    Under @midLine: <strong>@FormatFairOdds(calcResult.UnderGamesProb(midLine))</strong>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="p-3 bg-light rounded">
+                                <div class="small text-muted">@selectedPlayer2</div>
+                                <div class="fs-4 fw-bold text-primary">@((calcResult.Player2Win * 100).ToString("F1"))%</div>
+                                <div class="small">Fair odds: <strong>@FormatFairOdds(calcResult.Player2Win)</strong></div>
+                                <div class="small text-muted">Hold: @((calcResult.Player2HoldProb * 100).ToString("F1"))% | @(selectedBestOf == 5 ? "0-3" : "0-2"): @FormatFairOdds(calcResult.Player2StraightSets)</div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- VÄRDESKANNER (Samma upplägg som Hockey.razor) -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Kupong-skanner (Matchvinnare & Ö/U Game)</h5>
+                <button class="btn btn-sm btn-light fw-bold text-success" @onclick="AddScannerRow">+ Lägg till match</button>
+            </div>
+            <div class="card-body bg-light">
+                @foreach (var row in scannerRows)
+                {
+                    <div class="row g-2 align-items-center mb-2">
+                        <div class="col-md-1">
+                            <select class="form-select form-select-sm" @bind="row.Surface">
+                                <option value="Hard">Hard</option>
+                                <option value="Clay">Clay</option>
+                                <option value="Grass">Grass</option>
+                            </select>
+                        </div>
+                        <div class="col-md-1">
+                            <select class="form-select form-select-sm" @bind="row.BestOf">
+                                <option value="3">Bo3</option>
+                                <option value="5">Bo5</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <input list="tennis-players" class="form-control form-control-sm" placeholder="Spelare 1" @bind="row.Player1" />
+                        </div>
+                        <div class="col-md-2">
+                            <input list="tennis-players" class="form-control form-control-sm" placeholder="Spelare 2" @bind="row.Player2" />
+                        </div>
+                        <div class="col-md-2">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text">1</span><input type="number" step="0.01" class="form-control" @bind="row.Odds1" />
+                                <span class="input-group-text">2</span><input type="number" step="0.01" class="form-control" @bind="row.Odds2" />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text">Lina</span><input type="number" step="0.5" class="form-control" @bind="row.GameLine" />
+                                <span class="input-group-text">Ö</span><input type="number" step="0.01" class="form-control" @bind="row.OddsOver" />
+                                <span class="input-group-text">U</span><input type="number" step="0.01" class="form-control" @bind="row.OddsUnder" />
+                            </div>
+                        </div>
+                        <div class="col-md-1 text-end">
+                            <button class="btn btn-sm btn-outline-danger w-100" @onclick="() => RemoveScannerRow(row)">✕</button>
+                        </div>
+                    </div>
+                }
+
+                <div class="text-center mt-3">
+                    <button class="btn btn-success btn-lg fw-bold px-5 shadow" @onclick="RunScanner">🔍 Skanna efter Spelvärde!</button>
+                </div>
+            </div>
+        </div>
+
+        @if (scannedResults.Any())
+        {
+            <h4 class="mb-3 fw-bold">✅ Hittade Värdespel (+EV)</h4>
+            <table class="table table-hover align-middle shadow-sm">
+                <thead class="bg-success text-white">
+                    <tr>
+                        <th>Match</th>
+                        <th>Underlag</th>
+                        <th>Exp. Game</th>
+                        <th>Speltips</th>
+                        <th>Din Chans</th>
+                        <th>Odds</th>
+                        <th>Edge (+EV)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var res in scannedResults)
+                    {
+                        <tr>
+                            <td class="fw-bold">@res.Match</td>
+                            <td>@res.Surface (@($"Bo{res.BestOf}"))</td>
+                            <td>@res.ExpectedGames.ToString("F1")</td>
+                            <td><span class="badge bg-primary fs-6">@res.Pick</span></td>
+                            <td>@((res.Prob * 100).ToString("F1"))%</td>
+                            <td>@res.Odds.ToString("F2")</td>
+                            <td><span class="badge bg-success fs-6">+@((res.EV * 100).ToString("F1"))%</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    }
+</div>
+
+@code {
+    private bool isLoading;
+    private string? errorMessage;
+    private int totalMatches;
+    private List<TennisPlayerStats> players = new();
+    private TennisTourAverages tourAverages = new();
+
+    private string selectedPlayer1 = "";
+    private string selectedPlayer2 = "";
+    private string selectedSurface = "Hard";
+    private int selectedBestOf = 3;
+    private TennisPrediction? calcResult;
+
+    private List<TennisScannerRow> scannerRows = new();
+    private List<TennisScannerResult> scannedResults = new();
+
+    protected override void OnInitialized()
+    {
+        for (int i = 0; i < 3; i++) AddScannerRow();
+    }
+
+    private async Task HandleFileSelected(InputFileChangeEventArgs e)
+    {
+        isLoading = true;
+        errorMessage = null;
+        calcResult = null;
+        scannedResults.Clear();
+
+        try
+        {
+            var files = e.GetMultipleFiles(10);
+            var (parsedPlayers, averages, count) = await TennisCsvParser.ParseFilesAsync(files);
+            players = parsedPlayers;
+            tourAverages = averages;
+            totalMatches = count;
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Ett fel uppstod: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void CalculateMatch()
+    {
+        var p1 = players.FirstOrDefault(p => p.Name.Equals(selectedPlayer1, StringComparison.OrdinalIgnoreCase));
+        var p2 = players.FirstOrDefault(p => p.Name.Equals(selectedPlayer2, StringComparison.OrdinalIgnoreCase));
+        if (p1 != null && p2 != null)
+        {
+            calcResult = TennisMarkov.CalculateProbabilities(p1, p2, tourAverages, selectedSurface, selectedBestOf);
+        }
+    }
+
+    private void AddScannerRow() => scannerRows.Add(new TennisScannerRow());
+    private void RemoveScannerRow(TennisScannerRow row) => scannerRows.Remove(row);
+
+    private void RunScanner()
+    {
+        scannedResults.Clear();
+
+        foreach (var row in scannerRows)
+        {
+            var p1 = players.FirstOrDefault(p => p.Name.Equals(row.Player1, StringComparison.OrdinalIgnoreCase));
+            var p2 = players.FirstOrDefault(p => p.Name.Equals(row.Player2, StringComparison.OrdinalIgnoreCase));
+            if (p1 == null || p2 == null) continue;
+
+            var pred = TennisMarkov.CalculateProbabilities(p1, p2, tourAverages, row.Surface, row.BestOf);
+            string match = $"{p1.Name} - {p2.Name}";
+
+            if (row.Odds1 > 1.0)
+            {
+                double ev1 = (pred.Player1Win * row.Odds1) - 1;
+                if (ev1 > 0) scannedResults.Add(new TennisScannerResult(match, row.Surface, row.BestOf, pred.ExpectedTotalGames, $"1 ({p1.Name})", ev1, pred.Player1Win, row.Odds1));
+            }
+            if (row.Odds2 > 1.0)
+            {
+                double ev2 = (pred.Player2Win * row.Odds2) - 1;
+                if (ev2 > 0) scannedResults.Add(new TennisScannerResult(match, row.Surface, row.BestOf, pred.ExpectedTotalGames, $"2 ({p2.Name})", ev2, pred.Player2Win, row.Odds2));
+            }
+            if (row.OddsOver > 1.0 && row.GameLine > 0)
+            {
+                double probO = pred.OverGamesProb(row.GameLine);
+                double evO = (probO * row.OddsOver) - 1;
+                if (evO > 0) scannedResults.Add(new TennisScannerResult(match, row.Surface, row.BestOf, pred.ExpectedTotalGames, $"Över {row.GameLine}", evO, probO, row.OddsOver));
+            }
+            if (row.OddsUnder > 1.0 && row.GameLine > 0)
+            {
+                double probU = pred.UnderGamesProb(row.GameLine);
+                double evU = (probU * row.OddsUnder) - 1;
+                if (evU > 0) scannedResults.Add(new TennisScannerResult(match, row.Surface, row.BestOf, pred.ExpectedTotalGames, $"Under {row.GameLine}", evU, probU, row.OddsUnder));
+            }
+        }
+
+        scannedResults = scannedResults.OrderByDescending(r => r.EV).ToList();
+    }
+
+    private static string FormatFairOdds(double prob) => prob > 0.001 ? (1.0 / prob).ToString("F2") : "-";
+
+    private class TennisScannerRow
+    {
+        public string Surface { get; set; } = "Hard";
+        public int BestOf { get; set; } = 3;
+        public string Player1 { get; set; } = "";
+        public string Player2 { get; set; } = "";
+        public double Odds1 { get; set; }
+        public double Odds2 { get; set; }
+        public double GameLine { get; set; } = 22.5;
+        public double OddsOver { get; set; }
+        public double OddsUnder { get; set; }
+    }
+
+    private record TennisScannerResult(
+        string Match,
+        string Surface,
+        int BestOf,
+        double ExpectedGames,
+        string Pick,
+        double EV,
+        double Prob,
+        double Odds
+    );
+}

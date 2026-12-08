@@ -5,6 +5,7 @@
 @inject ITeamStatisticsAggregator StatsAggregator
 @inject IPoissonService PoissonService
 @inject IExcelParserService ExcelParser
+@inject FixtureCsvParserService FixtureParser
 
 
 <PageTitle>OddsAnalytics - ValueBetter</PageTitle>
@@ -395,32 +396,59 @@
                 </div>
             </div>
 
-            @if (scannedResults.Any())
+           @if (scannedResults.Any())
             {
-                <h4 class="mb-3 text-success">🔥 Hittade Spelvärden:</h4>
-                <div class="row">
-                    @foreach (var res in scannedResults.OrderByDescending(r => r.BestEV))
-                    {
-                        <div class="col-md-4 mb-3">
-                            <div class="card border-success shadow-sm h-100">
-                                <div class="card-header bg-success text-white fw-bold">
-                                    @res.HomeTeam - @res.AwayTeam
-                                </div>
-                                <div class="card-body text-center">
-                                    <h6 class="text-muted mb-3">Modellens spelrekommendation:</h6>
-                                    <h3 class="fw-bold text-dark mb-1">Spela på @res.BestPick</h3>
-                                    <p class="text-muted mb-3">Odds: @res.BestOdds</p>
-                                    <div class="alert alert-success m-0 p-2 fw-bold">
-                                        EV: +@((res.BestEV * 100).ToString("0.0")) %
-                                    </div>
-                                    <div class="mt-3 small text-muted">
-                                        Modellens chans: @((res.BestProb * 100).ToString("0.0"))%
-                                    </div>
+                <h4 class="mb-3 fw-bold">✅ Hittade Värdespel (+EV)</h4>
+
+                @foreach (var dayGroup in scannedResults
+                    .GroupBy(r => r.MatchDate?.Date)
+                    .OrderBy(g => g.Key ?? DateTime.MaxValue))
+                {
+                    var dayKey = dayGroup.Key;
+                    bool isOpen = expandedDays.Contains(dayKey);
+
+                    <div class="card mb-2 shadow-sm">
+                        <button type="button"
+                                class="btn btn-light text-start d-flex justify-content-between align-items-center p-3 fw-bold text-primary border-0 w-100"
+                                @onclick="() => ToggleDay(dayKey)">
+                            <span>
+                                @(isOpen ? "▼" : "▶") 📅 @FormatMatchDay(dayKey)
+                            </span>
+                            <span class="badge bg-secondary">@dayGroup.Count() spel</span>
+                        </button>
+
+                        @if (isOpen)
+                        {
+                            <div class="card-body p-0">
+                                <div class="premium-table-container mb-0">
+                                    <table class="table table-hover premium-table mb-0 align-middle">
+                                        <thead class="bg-success text-white">
+                                            <tr>
+                                                <th>Match</th>
+                                                <th>Speltips</th>
+                                                <th>Din Chans</th>
+                                                <th>Odds</th>
+                                                <th>Edge (+EV)</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var res in dayGroup.OrderByDescending(r => r.BestEV))
+                                            {
+                                                <tr>
+                                                    <td class="fw-bold">@res.HomeTeam - @res.AwayTeam</td>
+                                                    <td><span class="badge bg-primary fs-6">@res.BestPick</span></td>
+                                                    <td>@((res.BestProb * 100).ToString("F1"))%</td>
+                                                    <td>@res.BestOdds.ToString("F2")</td>
+                                                    <td><span class="badge bg-success fs-6">+@((res.BestEV * 100).ToString("F1"))%</span></td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
                                 </div>
                             </div>
-                        </div>
-                    }
-                </div>
+                        }
+                    </div>
+                }
 
                 @if (!scannedResults.Any(r => r.BestEV > 0))
                 {
@@ -431,7 +459,15 @@
             }
         }
     }
+
+    @if (!scannedResults.Any(r => r.BestEV > 0))
+                {
+                    <div class="alert alert-warning text-center">
+                        Motorn hittade tyvärr inget spelvärde över 0% på de inmatade matcherna och oddsen.
+                    </div>
+                }
 </div>
+   
 
 @code {
 
@@ -475,60 +511,132 @@
         for (int i = 0; i < 3; i++) AddScannerRow();
     }
 
+    private static DateTime? ParseFixtureDate(string? rawDate)
+{
+    if (string.IsNullOrWhiteSpace(rawDate)) return null;
+
+    string[] formats = ["dd/MM/yyyy", "d/M/yyyy", "dd/MM/yy", "d/M/yy", "yyyy-MM-dd"];
+    if (DateTime.TryParseExact(rawDate.Trim(), formats,
+        System.Globalization.CultureInfo.InvariantCulture,
+        System.Globalization.DateTimeStyles.None, out var parsed))
+    {
+        return parsed.Date;
+    }
+
+    return null;
+}
+
+private static string FormatMatchDay(DateTime? date)
+{
+    if (!date.HasValue) return "Övriga / manuellt inlagda";
+    var sv = new System.Globalization.CultureInfo("sv-SE");
+    string text = date.Value.ToString("dddd d MMMM yyyy", sv);
+    return char.ToUpper(text[0], sv) + text[1..];
+}
+
 
     private async Task HandleFileSelected(InputFileChangeEventArgs e)
+{
+    isLoading = true;
+    errorMessage = null;
+    allMatches.Clear();
+    availableLeagues.Clear();
+    calcResult = null;
+    scannedResults.Clear();
+    teamsbyLeague.Clear();
+    scannerRows.Clear();
+
+    try
     {
-        isLoading = true;
-        errorMessage = null;
-        allMatches.Clear();
-        availableLeagues.Clear();
-        calcResult = null;
-        scannedResults.Clear();
-        teamsbyLeague.Clear();
-        scannerRows.Clear();
+        var pendingFixtures = new List<UpcomingFixture>();
+        var files = e.GetMultipleFiles(maximumFileCount: 25);
 
-        try
+        foreach (var file in files)
         {
-            var files = e.GetMultipleFiles(maximumFileCount: 25);
-            foreach (var file in files)
+            if (file.Name.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase) ||
+                file.Name.EndsWith(".xls", StringComparison.OrdinalIgnoreCase))
             {
-                if (file.Name.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
-                    allMatches.AddRange(await ExcelParser.ParseMatchesAsync(file));
+                allMatches.AddRange(await ExcelParser.ParseMatchesAsync(file));
+            }
+            else if (file.Name.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+            {
+                // Kolla först om CSV-filen är fixtures.csv (saknar målkolumner)
+                var (isFixtures, fixtures) = await FixtureParser.TryParseFixturesAsync(file);
+                if (isFixtures)
+                {
+                    pendingFixtures.AddRange(fixtures);
+                }
                 else
+                {
                     allMatches.AddRange(await CsvParser.ParseMatchesAsync(file));
-            }
-
-            // Hitta alla unika ligor (I din all-euro-data-2026-2027.xlsx fil är detta flikarna E0, E1, SP1, D1 osv)
-            availableLeagues = allMatches.Where(m => !string.IsNullOrEmpty(m.Division))
-                                         .Select(m => m.Division)
-                                         .Distinct()
-                                         .OrderBy(d => d)
-                                         .ToList();
-
-
-            foreach (var league in availableLeagues)
-            {
-                var leagueMatches = allMatches.Where(m => m.Division == league).ToList();
-                var leagueTeams = StatsAggregator.CalculateTeamStatistics(leagueMatches).ToList();
-                teamsbyLeague[league] = leagueTeams;
-            }
-
-            if (availableLeagues.Any())
-            {
-                selectedLeague = availableLeagues.First();
-                ApplyLeagueFilter();
+                }
             }
         }
-        catch (Exception ex)
+
+        // Hitta alla unika ligor (E0, E1, SP1, D1 osv)
+        availableLeagues = allMatches.Where(m => !string.IsNullOrEmpty(m.Division))
+                                     .Select(m => m.Division)
+                                     .Distinct()
+                                     .OrderBy(d => d)
+                                     .ToList();
+
+        foreach (var league in availableLeagues)
         {
-            errorMessage = $"Ett fel uppstod: {ex.Message}";
+            var leagueMatches = allMatches.Where(m => m.Division == league).ToList();
+            var leagueTeams = StatsAggregator.CalculateTeamStatistics(leagueMatches).ToList();
+            teamsbyLeague[league] = leagueTeams;
         }
-        finally
+
+        if (availableLeagues.Any())
         {
-            isLoading = false;
-            StateHasChanged(); 
+            selectedLeague = availableLeagues.First();
+            ApplyLeagueFilter();
+        }
+
+        // Om fixtures.csv var med i uppladdningen: fyll skannern och kör direkt
+        if (pendingFixtures.Any())
+        {
+            foreach (var fix in pendingFixtures)
+            {
+                if (!teamsbyLeague.TryGetValue(fix.League, out var leagueTeams))
+                    continue;
+
+                bool hasBothTeams = leagueTeams.Any(t => t.Name == fix.HomeTeam) &&
+                                    leagueTeams.Any(t => t.Name == fix.AwayTeam);
+
+                if (!hasBothTeams) continue;
+
+                scannerRows.Add(new ScannerRow
+                {
+                    League = fix.League,
+                    HomeTeam = fix.HomeTeam,
+                    AwayTeam = fix.AwayTeam,
+                    Odds1 = fix.Odds1,
+                    OddsX = fix.OddsX,
+                    Odds2 = fix.Odds2,
+                    OddsOver25 = fix.OddsOver25, 
+                    OddsUnder25 = fix.OddsUnder25,
+                    MatchDate = ParseFixtureDate(fix.Date)
+                });
+            }
+
+            if (scannerRows.Any())
+            {
+                RunScanner();
+                
+            }
         }
     }
+    catch (Exception ex)
+    {
+        errorMessage = $"Ett fel uppstod: {ex.Message}";
+    }
+    finally
+    {
+        isLoading = false;
+        StateHasChanged();
+    }
+}
 
     private void OnLeagueChanged(ChangeEventArgs e)
     {
@@ -576,40 +684,55 @@
     }
 
     private void RunScanner()
+{
+    scannedResults.Clear();
+    foreach (var row in scannerRows)
     {
-        scannedResults.Clear();
-        foreach (var row in scannerRows)
+        if (string.IsNullOrEmpty(row.League) || string.IsNullOrEmpty(row.HomeTeam) || string.IsNullOrEmpty(row.AwayTeam))
+            continue;
+
+        if (!teamsbyLeague.TryGetValue(row.League, out var leagueTeams) || !leagueTeams.Any())
+            continue;
+
+        var home = leagueTeams.FirstOrDefault(t => t.Name == row.HomeTeam);
+        var away = leagueTeams.FirstOrDefault(t => t.Name == row.AwayTeam);
+
+        if (home != null && away != null)
         {
-            if (string.IsNullOrEmpty(row.League) || string.IsNullOrEmpty(row.HomeTeam) || string.IsNullOrEmpty(row.AwayTeam))
-                continue;
+            double avgHome = leagueTeams.Average(t => t.HomeGoalsScoredAvg);
+            double avgAway = leagueTeams.Average(t => t.AwayGoalsScoredAvg);
+            var probs = PoissonService.CalculateProbabilities(home, away, avgHome, avgAway);
 
-            if (!teamsbyLeague.TryGetValue(row.League, out var leagueTeams) || !leagueTeams.Any())
-                continue;
+            double ev1 = (probs.HomeWin * row.Odds1) - 1;
+            double evX = (probs.Draw * row.OddsX) - 1;
+            double ev2 = (probs.AwayWin * row.Odds2) - 1;
+            double maxEv = Math.Max(ev1, Math.Max(evX, ev2));
 
-            var home = leagueTeams.FirstOrDefault(t => t.Name == row.HomeTeam);
-            var away = leagueTeams.FirstOrDefault(t => t.Name == row.AwayTeam);
-
-            if (home != null && away != null)
+            if (maxEv > 0)
             {
-                double avgHome = leagueTeams.Average(t => t.HomeGoalsScoredAvg);
-                double avgAway = leagueTeams.Average(t => t.AwayGoalsScoredAvg);
-                var probs = PoissonService.CalculateProbabilities(home, away, avgHome, avgAway);
+                string pick = maxEv == ev1 ? "Hemmavinst (1)" : (maxEv == evX ? "Oavgjort (X)" : "Bortavinst (2)");
+                double prob = maxEv == ev1 ? probs.HomeWin : (maxEv == evX ? probs.Draw : probs.AwayWin);
+                double odds = maxEv == ev1 ? row.Odds1 : (maxEv == evX ? row.OddsX : row.Odds2);
+                scannedResults.Add(new ScannerResult(home.Name, away.Name, pick, maxEv, prob, odds, row.MatchDate));
+            }
 
-                double ev1 = (probs.HomeWin * row.Odds1) - 1;
-                double evX = (probs.Draw * row.OddsX) - 1;
-                double ev2 = (probs.AwayWin * row.Odds2) - 1;
-                double maxEv = Math.Max(ev1, Math.Max(evX, ev2));
+            if (row.OddsOver25 > 1.0)
+            {
+                double evOver25 = (probs.Over25 * row.OddsOver25) - 1;
+                if (evOver25 > 0)
+                    scannedResults.Add(new ScannerResult(home.Name, away.Name, "Över 2.5", evOver25, probs.Over25, row.OddsOver25, row.MatchDate));
+            }
 
-                if (maxEv > 0)
-                {
-                    string pick = maxEv == ev1 ? "Hemmavinst (1)" : (maxEv == evX ? "Oavgjort (X)" : "Bortavinst (2)");
-                    double prob = maxEv == ev1 ? probs.HomeWin : (maxEv == evX ? probs.Draw : probs.AwayWin);
-                    double odds = maxEv == ev1 ? row.Odds1 : (maxEv == evX ? row.OddsX : row.Odds2);
-                    scannedResults.Add(new ScannerResult(home.Name, away.Name, pick, maxEv, prob, odds));
-                }
+            if (row.OddsUnder25 > 1.0)
+            {
+                double evUnder25 = (probs.Under25 * row.OddsUnder25) - 1;
+                if (evUnder25 > 0)
+                    scannedResults.Add(new ScannerResult(home.Name, away.Name, "Under 2.5", evUnder25, probs.Under25, row.OddsUnder25, row.MatchDate));
             }
         }
     }
+}
+
 
     private class ScannerRow
     {
@@ -619,7 +742,21 @@
         public double Odds1 { get; set; } = 2.00;
         public double OddsX { get; set; } = 3.20;
         public double Odds2 { get; set; } = 3.50;
+        public double OddsOver25 { get; set; } = 0;
+        public double OddsUnder25 { get; set; } = 0;
+        public DateTime? MatchDate { get; set; }
     }
 
-    private record ScannerResult(string HomeTeam, string AwayTeam, string BestPick, double BestEV, double BestProb, double BestOdds);
+    private record ScannerResult(string HomeTeam, string AwayTeam, string BestPick, double BestEV, double BestProb, double BestOdds, DateTime? MatchDate = null);
+
+// Logik för att expandera dagarna med spel
+
+private HashSet<DateTime?> expandedDays = new();
+
+private void ToggleDay(DateTime? day)
+{
+    if (!expandedDays.Add(day))
+        expandedDays.Remove(day);
+}
+
 }
