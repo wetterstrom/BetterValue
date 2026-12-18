@@ -6,7 +6,7 @@
 @inject IPoissonService PoissonService
 @inject IExcelParserService ExcelParser
 @inject FixtureCsvParserService FixtureParser
-
+@inject AppStateService AppState
 
 <PageTitle>OddsAnalytics - ValueBetter</PageTitle>
 
@@ -16,34 +16,43 @@
     <div class="upload-zone p-4 mb-4 text-center border rounded shadow-sm bg-light" style="border: 2px dashed #0d6efd !important;">
         <h5 class="mb-2 text-primary">Läs in historisk data (CSV)</h5>
         <InputFile OnChange="@HandleFileSelected" accept=".csv, .xlsx" multiple class="form-control w-50 mx-auto" />
+        @if (State.LoadedFileNames.Any())
+        {
+            <div class="small text-muted mt-2">
+                ✅ Sparade filer i sessionen (<strong>@State.LoadedFileNames.Count</strong> st): @string.Join(", ", State.LoadedFileNames)
+            </div>
+        }
     </div>
 
     @if (isLoading)
     {
         <div class="alert alert-info">Bearbetar data och räknar ut xG...</div>
     }
-    @if (!string.IsNullOrEmpty(errorMessage))
+    @if (!string.IsNullOrEmpty(State.ErrorMessage))
     {
-        <div class="alert alert-danger">@errorMessage</div>
+        <div class="alert alert-danger">@State.ErrorMessage</div>
     }
 
-    @if (teams != null && teams.Any())
+    @if (State.Teams.Any())
     {
         <!-- LIGA-VÄLJARE -->
-        @if (availableLeagues.Any())
+        @if (State.AvailableLeagues.Any())
         {
-            <div class="d-flex align-items-center justify-content-between mb-4 bg-white p-3 rounded shadow-sm border border-primary">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4 bg-white p-3 rounded shadow-sm border border-primary">
                 <div class="d-flex align-items-center">
                     <h5 class="mb-0 me-3 text-primary">🌍 Välj Liga:</h5>
-                    <select class="form-select w-auto fw-bold shadow-sm" value="@selectedLeague" @onchange="OnLeagueChanged">
-                        @foreach (var league in availableLeagues)
+                    <select class="form-select w-auto fw-bold shadow-sm" value="@State.SelectedLeague" @onchange="OnLeagueChanged">
+                        @foreach (var league in State.AvailableLeagues)
                         {
                             <option value="@league">@league</option>
                         }
                     </select>
                 </div>
-                <div class="badge bg-primary fs-6">
-                    @matches.Count matcher inlästa
+                <div class="d-flex align-items-center gap-2">
+                    <div class="badge bg-primary fs-6">
+                        @State.Matches.Count matcher inlästa
+                    </div>
+                    <button class="btn btn-sm btn-outline-danger" @onclick="ClearSavedState">Rensa data</button>
                 </div>
             </div>
         }
@@ -51,27 +60,27 @@
         <!-- FLIKMENY FÖR ATT BYTA VY -->
         <ul class="nav nav-pills mb-4">
             <li class="nav-item">
-                <button class="nav-link @(activeTab == "overview" ? "active fw-bold shadow-sm" : "")"
-                        @onclick="@(() => activeTab = "overview")">
+                <button class="nav-link @(State.ActiveTab == "overview" ? "active fw-bold shadow-sm" : "")"
+                        @onclick="@(() => State.ActiveTab = "overview")">
                     📊 1X2 & Historik
                 </button>
             </li>
             <li class="nav-item ms-2">
-                <button class="nav-link @(activeTab == "overunder" ? "active fw-bold shadow-sm" : "")"
-                        @onclick="@(() => activeTab = "overunder")">
+                <button class="nav-link @(State.ActiveTab == "overunder" ? "active fw-bold shadow-sm" : "")"
+                        @onclick="@(() => State.ActiveTab = "overunder")">
                     ⚽ Över/Under 2,5 & 3,5
                 </button>
             </li>
             <li class="nav-item ms-2">
-                <button class="nav-link @(activeTab == "scanner" ? "active fw-bold shadow-sm" : "")"
-                        @onclick="@(() => activeTab = "scanner")">
+                <button class="nav-link @(State.ActiveTab == "scanner" ? "active fw-bold shadow-sm" : "")"
+                        @onclick="@(() => State.ActiveTab = "scanner")">
                     🔍 Kupong-skanner
                 </button>
             </li>
         </ul>
 
         <!-- FLIK 1: 1X2 KALKYLATOR -->
-        @if (activeTab == "overview")
+        @if (State.ActiveTab == "overview")
         {
             <div class="row">
                 <div class="col-lg-6 mb-4">
@@ -82,7 +91,7 @@
                                 <tr><th>Datum</th><th>Match</th><th>Resultat</th></tr>
                             </thead>
                             <tbody>
-                                @foreach (var match in matches.Take(50))
+                                @foreach (var match in State.Matches.Take(50))
                                 {
                                     <tr>
                                         <td>@match.DateString</td>
@@ -109,7 +118,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach (var team in teams.OrderBy(t => t.Name))
+                                @foreach (var team in State.Teams.OrderBy(t => t.Name))
                                 {
                                     <tr>
                                         <td class="fw-bold">@team.Name</td>
@@ -130,9 +139,9 @@
             <div class="row g-2 align-items-end mb-4 bg-light p-3 rounded shadow-sm border">
                 <div class="col-md-3">
                     <label class="form-label fw-bold small">Hemmalag</label>
-                    <select class="form-select form-select-sm" @bind="selectedHomeTeam">
+                    <select class="form-select form-select-sm" @bind="State.SelectedHomeTeam">
                         <option value="">-- Välj --</option>
-                        @foreach (var t in teams.OrderBy(t => t.Name))
+                        @foreach (var t in State.Teams.OrderBy(t => t.Name))
                         {
                             <option value="@t.Name">@t.Name</option>
                         }
@@ -140,9 +149,9 @@
                 </div>
                 <div class="col-md-3">
                     <label class="form-label fw-bold small">Bortalag</label>
-                    <select class="form-select form-select-sm" @bind="selectedAwayTeam">
+                    <select class="form-select form-select-sm" @bind="State.SelectedAwayTeam">
                         <option value="">-- Välj --</option>
-                        @foreach (var t in teams.OrderBy(t => t.Name))
+                        @foreach (var t in State.Teams.OrderBy(t => t.Name))
                         {
                             <option value="@t.Name">@t.Name</option>
                         }
@@ -151,9 +160,9 @@
                 <div class="col-md-5">
                     <label class="form-label fw-bold small">Odds (1X2)</label>
                     <div class="input-group input-group-sm">
-                        <span class="input-group-text">1</span><input type="number" step="0.01" class="form-control" @bind="odds1" />
-                        <span class="input-group-text">X</span><input type="number" step="0.01" class="form-control" @bind="oddsX" />
-                        <span class="input-group-text">2</span><input type="number" step="0.01" class="form-control" @bind="odds2" />
+                        <span class="input-group-text">1</span><input type="number" step="0.01" class="form-control" @bind="State.Odds1" />
+                        <span class="input-group-text">X</span><input type="number" step="0.01" class="form-control" @bind="State.OddsX" />
+                        <span class="input-group-text">2</span><input type="number" step="0.01" class="form-control" @bind="State.Odds2" />
                     </div>
                 </div>
                 <div class="col-md-1">
@@ -161,17 +170,17 @@
                 </div>
             </div>
 
-            @if (calcResult != null)
+            @if (State.CalcResult != null)
             {
                 <div class="row text-center mt-3">
-                    <h6 class="mb-3">Simulerat xG: <span class="text-primary">@calcResult.ExpectedHomeGoals.ToString("0.00")</span> - <span class="text-primary">@calcResult.ExpectedAwayGoals.ToString("0.00")</span></h6>
+                    <h6 class="mb-3">Simulerat xG: <span class="text-primary">@State.CalcResult.ExpectedHomeGoals.ToString("0.00")</span> - <span class="text-primary">@State.CalcResult.ExpectedAwayGoals.ToString("0.00")</span></h6>
 
                     <div class="col-md-4">
                         <div class="card border-0 shadow-sm">
                             <div class="card-body">
-                                <h6 class="text-muted">Hemmavinst (1)</h6><h4 class="fw-bold">@((calcResult.HomeWin * 100).ToString("0.0")) %</h4>
+                                <h6 class="text-muted">Hemmavinst (1)</h6><h4 class="fw-bold">@((State.CalcResult.HomeWin * 100).ToString("0.0")) %</h4>
                                 @{
-                                    double ev1 = (calcResult.HomeWin * odds1) - 1;
+                                    double ev1 = (State.CalcResult.HomeWin * State.Odds1) - 1;
                                 }
                                 @if (ev1 > 0)
                                 {
@@ -183,9 +192,9 @@
                     <div class="col-md-4">
                         <div class="card border-0 shadow-sm">
                             <div class="card-body">
-                                <h6 class="text-muted">Oavgjort (X)</h6><h4 class="fw-bold">@((calcResult.Draw * 100).ToString("0.0")) %</h4>
+                                <h6 class="text-muted">Oavgjort (X)</h6><h4 class="fw-bold">@((State.CalcResult.Draw * 100).ToString("0.0")) %</h4>
                                 @{
-                                    double evX = (calcResult.Draw * oddsX) - 1;
+                                    double evX = (State.CalcResult.Draw * State.OddsX) - 1;
                                 }
                                 @if (evX > 0)
                                 {
@@ -197,9 +206,9 @@
                     <div class="col-md-4">
                         <div class="card border-0 shadow-sm">
                             <div class="card-body">
-                                <h6 class="text-muted">Bortavinst (2)</h6><h4 class="fw-bold">@((calcResult.AwayWin * 100).ToString("0.0")) %</h4>
+                                <h6 class="text-muted">Bortavinst (2)</h6><h4 class="fw-bold">@((State.CalcResult.AwayWin * 100).ToString("0.0")) %</h4>
                                 @{
-                                    double ev2 = (calcResult.AwayWin * odds2) - 1;
+                                    double ev2 = (State.CalcResult.AwayWin * State.Odds2) - 1;
                                 }
                                 @if (ev2 > 0)
                                 {
@@ -213,7 +222,7 @@
         }
 
         <!-- FLIK 2: ÖVER/UNDER KALKYLATOR -->
-        @if (activeTab == "overunder")
+        @if (State.ActiveTab == "overunder")
         {
             <h5 class="mb-3">Manuell Match-Kalkylator (Över/Under)</h5>
             <div class="bg-light p-4 rounded shadow-sm border mb-4">
@@ -222,9 +231,9 @@
                 <div class="row g-3 mb-3">
                     <div class="col-md-6">
                         <label class="form-label fw-bold small text-muted">Hemmalag</label>
-                        <select class="form-select" @bind="selectedHomeTeam">
+                        <select class="form-select" @bind="State.SelectedHomeTeam">
                             <option value="">-- Välj --</option>
-                            @foreach (var t in teams.OrderBy(t => t.Name))
+                            @foreach (var t in State.Teams.OrderBy(t => t.Name))
                             {
                                 <option value="@t.Name">@t.Name</option>
                             }
@@ -232,9 +241,9 @@
                     </div>
                     <div class="col-md-6">
                         <label class="form-label fw-bold small text-muted">Bortalag</label>
-                        <select class="form-select" @bind="selectedAwayTeam">
+                        <select class="form-select" @bind="State.SelectedAwayTeam">
                             <option value="">-- Välj --</option>
-                            @foreach (var t in teams.OrderBy(t => t.Name))
+                            @foreach (var t in State.Teams.OrderBy(t => t.Name))
                             {
                                 <option value="@t.Name">@t.Name</option>
                             }
@@ -248,18 +257,18 @@
                         <label class="form-label fw-bold small text-muted">Odds (2,5 mål)</label>
                         <div class="input-group">
                             <span class="input-group-text fw-bold">Ö</span>
-                            <input type="number" step="0.01" class="form-control text-center" @bind="oddsO25" />
+                            <input type="number" step="0.01" class="form-control text-center" @bind="State.OddsO25" />
                             <span class="input-group-text fw-bold">U</span>
-                            <input type="number" step="0.01" class="form-control text-center" @bind="oddsU25" />
+                            <input type="number" step="0.01" class="form-control text-center" @bind="State.OddsU25" />
                         </div>
                     </div>
                     <div class="col-md-5">
                         <label class="form-label fw-bold small text-muted">Odds (3,5 mål)</label>
                         <div class="input-group">
                             <span class="input-group-text fw-bold">Ö</span>
-                            <input type="number" step="0.01" class="form-control text-center" @bind="oddsO35" />
+                            <input type="number" step="0.01" class="form-control text-center" @bind="State.OddsO35" />
                             <span class="input-group-text fw-bold">U</span>
-                            <input type="number" step="0.01" class="form-control text-center" @bind="oddsU35" />
+                            <input type="number" step="0.01" class="form-control text-center" @bind="State.OddsU35" />
                         </div>
                     </div>
                     <div class="col-md-2">
@@ -268,18 +277,18 @@
                 </div>
             </div>
 
-            @if (calcResult != null)
+            @if (State.CalcResult != null)
             {
                 <div class="row text-center mt-3">
-                    <h6 class="mb-3">Simulerat xG: <span class="text-primary">@calcResult.ExpectedHomeGoals.ToString("0.00")</span> - <span class="text-primary">@calcResult.ExpectedAwayGoals.ToString("0.00")</span> (Totalt: @((calcResult.ExpectedHomeGoals + calcResult.ExpectedAwayGoals).ToString("0.00")))</h6>
+                    <h6 class="mb-3">Simulerat xG: <span class="text-primary">@State.CalcResult.ExpectedHomeGoals.ToString("0.00")</span> - <span class="text-primary">@State.CalcResult.ExpectedAwayGoals.ToString("0.00")</span> (Totalt: @((State.CalcResult.ExpectedHomeGoals + State.CalcResult.ExpectedAwayGoals).ToString("0.00")))</h6>
 
                     <!-- Linje 2.5 -->
                     <div class="col-md-3">
                         <div class="card border-0 shadow-sm">
                             <div class="card-body">
-                                <h6 class="text-muted">Över 2,5 mål</h6><h4 class="fw-bold">@((calcResult.Over25 * 100).ToString("0.0")) %</h4>
+                                <h6 class="text-muted">Över 2,5 mål</h6><h4 class="fw-bold">@((State.CalcResult.Over25 * 100).ToString("0.0")) %</h4>
                                 @{
-                                    double evO25 = (calcResult.Over25 * oddsO25) - 1;
+                                    double evO25 = (State.CalcResult.Over25 * State.OddsO25) - 1;
                                 }
                                 @if (evO25 > 0)
                                 {
@@ -291,9 +300,9 @@
                     <div class="col-md-3">
                         <div class="card border-0 shadow-sm">
                             <div class="card-body">
-                                <h6 class="text-muted">Under 2,5 mål</h6><h4 class="fw-bold">@((calcResult.Under25 * 100).ToString("0.0")) %</h4>
+                                <h6 class="text-muted">Under 2,5 mål</h6><h4 class="fw-bold">@((State.CalcResult.Under25 * 100).ToString("0.0")) %</h4>
                                 @{
-                                    double evU25 = (calcResult.Under25 * oddsU25) - 1;
+                                    double evU25 = (State.CalcResult.Under25 * State.OddsU25) - 1;
                                 }
                                 @if (evU25 > 0)
                                 {
@@ -307,9 +316,9 @@
                     <div class="col-md-3">
                         <div class="card border-0 shadow-sm">
                             <div class="card-body">
-                                <h6 class="text-muted">Över 3,5 mål</h6><h4 class="fw-bold">@((calcResult.Over35 * 100).ToString("0.0")) %</h4>
+                                <h6 class="text-muted">Över 3,5 mål</h6><h4 class="fw-bold">@((State.CalcResult.Over35 * 100).ToString("0.0")) %</h4>
                                 @{
-                                    double evO35 = (calcResult.Over35 * oddsO35) - 1;
+                                    double evO35 = (State.CalcResult.Over35 * State.OddsO35) - 1;
                                 }
                                 @if (evO35 > 0)
                                 {
@@ -321,9 +330,9 @@
                     <div class="col-md-3">
                         <div class="card border-0 shadow-sm">
                             <div class="card-body">
-                                <h6 class="text-muted">Under 3,5 mål</h6><h4 class="fw-bold">@((calcResult.Under35 * 100).ToString("0.0")) %</h4>
+                                <h6 class="text-muted">Under 3,5 mål</h6><h4 class="fw-bold">@((State.CalcResult.Under35 * 100).ToString("0.0")) %</h4>
                                 @{
-                                    double evU35 = (calcResult.Under35 * oddsU35) - 1;
+                                    double evU35 = (State.CalcResult.Under35 * State.OddsU35) - 1;
                                 }
                                 @if (evU35 > 0)
                                 {
@@ -336,8 +345,8 @@
             }
         }
 
-        <!-- FLIK 3: AUTOMATISK SKANNER (Bibehållen som tidigare) -->
-        @if (activeTab == "scanner")
+        <!-- FLIK 3: AUTOMATISK SKANNER -->
+        @if (State.ActiveTab == "scanner")
         {
             <div class="card border-0 shadow-sm mb-4">
                 <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
@@ -345,15 +354,15 @@
                     <button class="btn btn-sm btn-light fw-bold text-success" @onclick="AddScannerRow">+ Lägg till match</button>
                 </div>
                 <div class="card-body bg-light">
-                    @foreach (var row in scannerRows)
+                    @foreach (var row in State.ScannerRows)
                     {
-                        var rowTeams = teamsbyLeague.TryGetValue(row.League, out var list) ? list : new List<Team>();
+                        var rowTeams = State.TeamsByLeague.TryGetValue(row.League, out var list) ? list : new List<Team>();
 
                         <div class="row g-2 align-items-center mb-2">
                             <div class="col-md-2">
                                 <select class="form-select form-select-sm fw-bold" value="@row.League" @onchange="(e) => OnScannerLeagueChanged(row, e)">
                                     <option value="">-- Liga --</option>
-                                    @foreach (var league in availableLeagues)
+                                    @foreach (var league in State.AvailableLeagues)
                                     {
                                         <option value="@league">@league</option>
                                     }
@@ -396,16 +405,16 @@
                 </div>
             </div>
 
-           @if (scannedResults.Any())
+            @if (State.ScannedResults.Any())
             {
                 <h4 class="mb-3 fw-bold">✅ Hittade Värdespel (+EV)</h4>
 
-                @foreach (var dayGroup in scannedResults
+                @foreach (var dayGroup in State.ScannedResults
                     .GroupBy(r => r.MatchDate?.Date)
                     .OrderBy(g => g.Key ?? DateTime.MaxValue))
                 {
                     var dayKey = dayGroup.Key;
-                    bool isOpen = expandedDays.Contains(dayKey);
+                    bool isOpen = State.ExpandedDays.Contains(dayKey);
 
                     <div class="card mb-2 shadow-sm">
                         <button type="button"
@@ -449,234 +458,201 @@
                         }
                     </div>
                 }
-
-                @if (!scannedResults.Any(r => r.BestEV > 0))
-                {
-                    <div class="alert alert-warning text-center">
-                        Motorn hittade tyvärr inget spelvärde över 0% på de inmatade matcherna och oddsen.
-                    </div>
-                }
+            }
+            else if (State.HasRunScanner)
+            {
+                <div class="alert alert-warning text-center">
+                    Motorn hittade tyvärr inget spelvärde över 0% på de inmatade matcherna och oddsen.
+                </div>
             }
         }
     }
-
-    @if (!scannedResults.Any(r => r.BestEV > 0))
-                {
-                    <div class="alert alert-warning text-center">
-                        Motorn hittade tyvärr inget spelvärde över 0% på de inmatade matcherna och oddsen.
-                    </div>
-                }
 </div>
-   
 
 @code {
-
-
-
-
-    private string activeTab = "overview";
-    private Dictionary<string, List<Team>> teamsbyLeague = new();
-
-    // Variabler för dynamisk ligaväljare
-    private List<FootballDataMatch> allMatches = new();
-    private List<string> availableLeagues = new();
-    private string selectedLeague = "";
-
-    // Befintlig state (nu filtrerad per vald liga)
-    private List<FootballDataMatch> matches = new();
-    private List<Team> teams = new();
+    private FootballPageState State => AppState.Football;
     private bool isLoading;
-    private string? errorMessage;
-
-    // Kalkylator 1X2 & O/U
-    private string selectedHomeTeam = "";
-    private string selectedAwayTeam = "";
-    private MatchProbabilities? calcResult;
-
-    private double odds1 = 2.00;
-    private double oddsX = 3.20;
-    private double odds2 = 3.50;
-
-    private double oddsO25 = 1.85;
-    private double oddsU25 = 1.85;
-    private double oddsO35 = 3.20;
-    private double oddsU35 = 1.30;
-
-    // Skanner
-    private List<ScannerRow> scannerRows = new();
-    private List<ScannerResult> scannedResults = new();
 
     protected override void OnInitialized()
     {
+        if (!State.ScannerRows.Any())
+        {
+            for (int i = 0; i < 3; i++) AddScannerRow();
+        }
+    }
+
+    private void ClearSavedState()
+    {
+        State.Clear();
         for (int i = 0; i < 3; i++) AddScannerRow();
     }
 
     private static DateTime? ParseFixtureDate(string? rawDate)
-{
-    if (string.IsNullOrWhiteSpace(rawDate)) return null;
-
-    string[] formats = ["dd/MM/yyyy", "d/M/yyyy", "dd/MM/yy", "d/M/yy", "yyyy-MM-dd"];
-    if (DateTime.TryParseExact(rawDate.Trim(), formats,
-        System.Globalization.CultureInfo.InvariantCulture,
-        System.Globalization.DateTimeStyles.None, out var parsed))
     {
-        return parsed.Date;
+        if (string.IsNullOrWhiteSpace(rawDate)) return null;
+
+        string[] formats = ["dd/MM/yyyy", "d/M/yyyy", "dd/MM/yy", "d/M/yy", "yyyy-MM-dd"];
+        if (DateTime.TryParseExact(rawDate.Trim(), formats,
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None, out var parsed))
+        {
+            return parsed.Date;
+        }
+
+        return null;
     }
 
-    return null;
-}
-
-private static string FormatMatchDay(DateTime? date)
-{
-    if (!date.HasValue) return "Övriga / manuellt inlagda";
-    var sv = new System.Globalization.CultureInfo("sv-SE");
-    string text = date.Value.ToString("dddd d MMMM yyyy", sv);
-    return char.ToUpper(text[0], sv) + text[1..];
-}
-
+    private static string FormatMatchDay(DateTime? date)
+    {
+        if (!date.HasValue) return "Övriga / manuellt inlagda";
+        var sv = new System.Globalization.CultureInfo("sv-SE");
+        string text = date.Value.ToString("dddd d MMMM yyyy", sv);
+        return char.ToUpper(text[0], sv) + text[1..];
+    }
 
     private async Task HandleFileSelected(InputFileChangeEventArgs e)
-{
-    isLoading = true;
-    errorMessage = null;
-    allMatches.Clear();
-    availableLeagues.Clear();
-    calcResult = null;
-    scannedResults.Clear();
-    teamsbyLeague.Clear();
-    scannerRows.Clear();
-
-    try
     {
-        var pendingFixtures = new List<UpcomingFixture>();
         var files = e.GetMultipleFiles(maximumFileCount: 25);
+        if (files.Count == 0) return;
 
-        foreach (var file in files)
+        isLoading = true;
+        State.Clear();
+        State.LoadedFileNames = files.Select(f => f.Name).ToList();
+
+        try
         {
-            if (file.Name.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase) ||
-                file.Name.EndsWith(".xls", StringComparison.OrdinalIgnoreCase))
+            var pendingFixtures = new List<UpcomingFixture>();
+
+            foreach (var file in files)
             {
-                allMatches.AddRange(await ExcelParser.ParseMatchesAsync(file));
-            }
-            else if (file.Name.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
-            {
-                // Kolla först om CSV-filen är fixtures.csv (saknar målkolumner)
-                var (isFixtures, fixtures) = await FixtureParser.TryParseFixturesAsync(file);
-                if (isFixtures)
+                if (file.Name.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase) ||
+                    file.Name.EndsWith(".xls", StringComparison.OrdinalIgnoreCase))
                 {
-                    pendingFixtures.AddRange(fixtures);
+                    State.AllMatches.AddRange(await ExcelParser.ParseMatchesAsync(file));
                 }
-                else
+                else if (file.Name.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
                 {
-                    allMatches.AddRange(await CsvParser.ParseMatchesAsync(file));
+                    // Kolla först om CSV-filen är fixtures.csv (saknar målkolumner)
+                    var (isFixtures, fixtures) = await FixtureParser.TryParseFixturesAsync(file);
+                    if (isFixtures)
+                    {
+                        pendingFixtures.AddRange(fixtures);
+                    }
+                    else
+                    {
+                        State.AllMatches.AddRange(await CsvParser.ParseMatchesAsync(file));
+                    }
                 }
             }
-        }
 
-        // Hitta alla unika ligor (E0, E1, SP1, D1 osv)
-        availableLeagues = allMatches.Where(m => !string.IsNullOrEmpty(m.Division))
-                                     .Select(m => m.Division)
-                                     .Distinct()
-                                     .OrderBy(d => d)
-                                     .ToList();
+            // Hitta alla unika ligor (E0, E1, SP1, D1 osv)
+            State.AvailableLeagues = State.AllMatches
+                .Where(m => !string.IsNullOrEmpty(m.Division))
+                .Select(m => m.Division)
+                .Distinct()
+                .OrderBy(d => d)
+                .ToList();
 
-        foreach (var league in availableLeagues)
-        {
-            var leagueMatches = allMatches.Where(m => m.Division == league).ToList();
-            var leagueTeams = StatsAggregator.CalculateTeamStatistics(leagueMatches).ToList();
-            teamsbyLeague[league] = leagueTeams;
-        }
-
-        if (availableLeagues.Any())
-        {
-            selectedLeague = availableLeagues.First();
-            ApplyLeagueFilter();
-        }
-
-        // Om fixtures.csv var med i uppladdningen: fyll skannern och kör direkt
-        if (pendingFixtures.Any())
-        {
-            foreach (var fix in pendingFixtures)
+            foreach (var league in State.AvailableLeagues)
             {
-                if (!teamsbyLeague.TryGetValue(fix.League, out var leagueTeams))
-                    continue;
-
-                bool hasBothTeams = leagueTeams.Any(t => t.Name == fix.HomeTeam) &&
-                                    leagueTeams.Any(t => t.Name == fix.AwayTeam);
-
-                if (!hasBothTeams) continue;
-
-                scannerRows.Add(new ScannerRow
-                {
-                    League = fix.League,
-                    HomeTeam = fix.HomeTeam,
-                    AwayTeam = fix.AwayTeam,
-                    Odds1 = fix.Odds1,
-                    OddsX = fix.OddsX,
-                    Odds2 = fix.Odds2,
-                    OddsOver25 = fix.OddsOver25, 
-                    OddsUnder25 = fix.OddsUnder25,
-                    MatchDate = ParseFixtureDate(fix.Date)
-                });
+                var leagueMatches = State.AllMatches.Where(m => m.Division == league).ToList();
+                var leagueTeams = StatsAggregator.CalculateTeamStatistics(leagueMatches).ToList();
+                State.TeamsByLeague[league] = leagueTeams;
             }
 
-            if (scannerRows.Any())
+            if (State.AvailableLeagues.Any())
+            {
+                State.SelectedLeague = State.AvailableLeagues.First();
+                ApplyLeagueFilter();
+            }
+
+            // Om fixtures.csv var med i uppladdningen: fyll skannern och kör direkt
+            if (pendingFixtures.Any())
+            {
+                foreach (var fix in pendingFixtures)
+                {
+                    if (!State.TeamsByLeague.TryGetValue(fix.League, out var leagueTeams))
+                        continue;
+
+                    bool hasBothTeams = leagueTeams.Any(t => t.Name == fix.HomeTeam) &&
+                                        leagueTeams.Any(t => t.Name == fix.AwayTeam);
+
+                    if (!hasBothTeams) continue;
+
+                    State.ScannerRows.Add(new FootballScannerRow
+                    {
+                        League = fix.League,
+                        HomeTeam = fix.HomeTeam,
+                        AwayTeam = fix.AwayTeam,
+                        Odds1 = fix.Odds1,
+                        OddsX = fix.OddsX,
+                        Odds2 = fix.Odds2,
+                        OddsOver25 = fix.OddsOver25,
+                        OddsUnder25 = fix.OddsUnder25,
+                        MatchDate = ParseFixtureDate(fix.Date)
+                    });
+                }
+            }
+
+            if (State.ScannerRows.Any())
             {
                 RunScanner();
-                
+            }
+            else
+            {
+                for (int i = 0; i < 3; i++) AddScannerRow();
             }
         }
+        catch (Exception ex)
+        {
+            State.ErrorMessage = $"Ett fel uppstod: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
     }
-    catch (Exception ex)
-    {
-        errorMessage = $"Ett fel uppstod: {ex.Message}";
-    }
-    finally
-    {
-        isLoading = false;
-        StateHasChanged();
-    }
-}
 
     private void OnLeagueChanged(ChangeEventArgs e)
     {
-        selectedLeague = e.Value?.ToString() ?? "";
+        State.SelectedLeague = e.Value?.ToString() ?? "";
         ApplyLeagueFilter();
     }
 
     private void ApplyLeagueFilter()
     {
-        matches = allMatches.Where(m => m.Division == selectedLeague).ToList();
-        teams = teamsbyLeague.TryGetValue(selectedLeague, out var leagueTeams) ? leagueTeams : new();
+        State.Matches = State.AllMatches.Where(m => m.Division == State.SelectedLeague).ToList();
+        State.Teams = State.TeamsByLeague.TryGetValue(State.SelectedLeague, out var leagueTeams) ? leagueTeams : new();
 
-        selectedHomeTeam = "";
-        selectedAwayTeam = "";
-        calcResult = null;
+        State.SelectedHomeTeam = "";
+        State.SelectedAwayTeam = "";
+        State.CalcResult = null;
     }
 
     private void CalculateMatch()
     {
-        var home = teams.FirstOrDefault(t => t.Name == selectedHomeTeam);
-        var away = teams.FirstOrDefault(t => t.Name == selectedAwayTeam);
+        var home = State.Teams.FirstOrDefault(t => t.Name == State.SelectedHomeTeam);
+        var away = State.Teams.FirstOrDefault(t => t.Name == State.SelectedAwayTeam);
 
         if (home != null && away != null)
         {
-            double avgHome = teams.Average(t => t.HomeGoalsScoredAvg);
-            double avgAway = teams.Average(t => t.AwayGoalsScoredAvg);
-            calcResult = PoissonService.CalculateProbabilities(home, away, avgHome, avgAway);
+            double avgHome = State.Teams.Average(t => t.HomeGoalsScoredAvg);
+            double avgAway = State.Teams.Average(t => t.AwayGoalsScoredAvg);
+            State.CalcResult = PoissonService.CalculateProbabilities(home, away, avgHome, avgAway);
         }
     }
 
     // --- SKANNER LOGIK ---
     private void AddScannerRow()
     {
-        // Förifyll med senast valda liga (eller den översta ligaväljaren) för snabbare inmatning
-        var defaultLeague = scannerRows.LastOrDefault()?.League ?? selectedLeague;
-        scannerRows.Add(new ScannerRow { League = defaultLeague });
+        var defaultLeague = State.ScannerRows.LastOrDefault()?.League ?? State.SelectedLeague;
+        State.ScannerRows.Add(new FootballScannerRow { League = defaultLeague });
     }
-    private void RemoveScannerRow(ScannerRow row) => scannerRows.Remove(row);
 
-    private void OnScannerLeagueChanged(ScannerRow row, ChangeEventArgs e)
+    private void RemoveScannerRow(FootballScannerRow row) => State.ScannerRows.Remove(row);
+
+    private void OnScannerLeagueChanged(FootballScannerRow row, ChangeEventArgs e)
     {
         row.League = e.Value?.ToString() ?? "";
         row.HomeTeam = "";
@@ -684,79 +660,60 @@ private static string FormatMatchDay(DateTime? date)
     }
 
     private void RunScanner()
-{
-    scannedResults.Clear();
-    foreach (var row in scannerRows)
     {
-        if (string.IsNullOrEmpty(row.League) || string.IsNullOrEmpty(row.HomeTeam) || string.IsNullOrEmpty(row.AwayTeam))
-            continue;
+        State.ScannedResults.Clear();
+        State.HasRunScanner = true;
 
-        if (!teamsbyLeague.TryGetValue(row.League, out var leagueTeams) || !leagueTeams.Any())
-            continue;
-
-        var home = leagueTeams.FirstOrDefault(t => t.Name == row.HomeTeam);
-        var away = leagueTeams.FirstOrDefault(t => t.Name == row.AwayTeam);
-
-        if (home != null && away != null)
+        foreach (var row in State.ScannerRows)
         {
-            double avgHome = leagueTeams.Average(t => t.HomeGoalsScoredAvg);
-            double avgAway = leagueTeams.Average(t => t.AwayGoalsScoredAvg);
-            var probs = PoissonService.CalculateProbabilities(home, away, avgHome, avgAway);
+            if (string.IsNullOrEmpty(row.League) || string.IsNullOrEmpty(row.HomeTeam) || string.IsNullOrEmpty(row.AwayTeam))
+                continue;
 
-            double ev1 = (probs.HomeWin * row.Odds1) - 1;
-            double evX = (probs.Draw * row.OddsX) - 1;
-            double ev2 = (probs.AwayWin * row.Odds2) - 1;
-            double maxEv = Math.Max(ev1, Math.Max(evX, ev2));
+            if (!State.TeamsByLeague.TryGetValue(row.League, out var leagueTeams) || !leagueTeams.Any())
+                continue;
 
-            if (maxEv > 0)
+            var home = leagueTeams.FirstOrDefault(t => t.Name == row.HomeTeam);
+            var away = leagueTeams.FirstOrDefault(t => t.Name == row.AwayTeam);
+
+            if (home != null && away != null)
             {
-                string pick = maxEv == ev1 ? "Hemmavinst (1)" : (maxEv == evX ? "Oavgjort (X)" : "Bortavinst (2)");
-                double prob = maxEv == ev1 ? probs.HomeWin : (maxEv == evX ? probs.Draw : probs.AwayWin);
-                double odds = maxEv == ev1 ? row.Odds1 : (maxEv == evX ? row.OddsX : row.Odds2);
-                scannedResults.Add(new ScannerResult(home.Name, away.Name, pick, maxEv, prob, odds, row.MatchDate));
-            }
+                double avgHome = leagueTeams.Average(t => t.HomeGoalsScoredAvg);
+                double avgAway = leagueTeams.Average(t => t.AwayGoalsScoredAvg);
+                var probs = PoissonService.CalculateProbabilities(home, away, avgHome, avgAway);
 
-            if (row.OddsOver25 > 1.0)
-            {
-                double evOver25 = (probs.Over25 * row.OddsOver25) - 1;
-                if (evOver25 > 0)
-                    scannedResults.Add(new ScannerResult(home.Name, away.Name, "Över 2.5", evOver25, probs.Over25, row.OddsOver25, row.MatchDate));
-            }
+                double ev1 = (probs.HomeWin * row.Odds1) - 1;
+                double evX = (probs.Draw * row.OddsX) - 1;
+                double ev2 = (probs.AwayWin * row.Odds2) - 1;
+                double maxEv = Math.Max(ev1, Math.Max(evX, ev2));
 
-            if (row.OddsUnder25 > 1.0)
-            {
-                double evUnder25 = (probs.Under25 * row.OddsUnder25) - 1;
-                if (evUnder25 > 0)
-                    scannedResults.Add(new ScannerResult(home.Name, away.Name, "Under 2.5", evUnder25, probs.Under25, row.OddsUnder25, row.MatchDate));
+                if (maxEv > 0)
+                {
+                    string pick = maxEv == ev1 ? "Hemmavinst (1)" : (maxEv == evX ? "Oavgjort (X)" : "Bortavinst (2)");
+                    double prob = maxEv == ev1 ? probs.HomeWin : (maxEv == evX ? probs.Draw : probs.AwayWin);
+                    double odds = maxEv == ev1 ? row.Odds1 : (maxEv == evX ? row.OddsX : row.Odds2);
+                    State.ScannedResults.Add(new FootballScannerResult(home.Name, away.Name, pick, maxEv, prob, odds, row.MatchDate));
+                }
+
+                if (row.OddsOver25 > 1.0)
+                {
+                    double evOver25 = (probs.Over25 * row.OddsOver25) - 1;
+                    if (evOver25 > 0)
+                        State.ScannedResults.Add(new FootballScannerResult(home.Name, away.Name, "Över 2.5", evOver25, probs.Over25, row.OddsOver25, row.MatchDate));
+                }
+
+                if (row.OddsUnder25 > 1.0)
+                {
+                    double evUnder25 = (probs.Under25 * row.OddsUnder25) - 1;
+                    if (evUnder25 > 0)
+                        State.ScannedResults.Add(new FootballScannerResult(home.Name, away.Name, "Under 2.5", evUnder25, probs.Under25, row.OddsUnder25, row.MatchDate));
+                }
             }
         }
     }
-}
 
-
-    private class ScannerRow
+    private void ToggleDay(DateTime? day)
     {
-        public string League { get; set; } = "";
-        public string HomeTeam { get; set; } = "";
-        public string AwayTeam { get; set; } = "";
-        public double Odds1 { get; set; } = 2.00;
-        public double OddsX { get; set; } = 3.20;
-        public double Odds2 { get; set; } = 3.50;
-        public double OddsOver25 { get; set; } = 0;
-        public double OddsUnder25 { get; set; } = 0;
-        public DateTime? MatchDate { get; set; }
+        if (!State.ExpandedDays.Add(day))
+            State.ExpandedDays.Remove(day);
     }
-
-    private record ScannerResult(string HomeTeam, string AwayTeam, string BestPick, double BestEV, double BestProb, double BestOdds, DateTime? MatchDate = null);
-
-// Logik för att expandera dagarna med spel
-
-private HashSet<DateTime?> expandedDays = new();
-
-private void ToggleDay(DateTime? day)
-{
-    if (!expandedDays.Add(day))
-        expandedDays.Remove(day);
-}
-
 }

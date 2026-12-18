@@ -26,6 +26,7 @@ namespace BetterValue
             builder.Services.AddScoped<TennisCsvParserService>();
             builder.Services.AddScoped<TennisMarkovService>();
             builder.Services.AddScoped<OddsApiService>();
+            builder.Services.AddScoped<AppStateService>();
 
 
             await builder.Build().RunAsync();

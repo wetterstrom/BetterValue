@@ -85,6 +85,88 @@ public class OddsApiService
         ["W-B/Scranton Penguins"] = ["WBS"]
     };
 
+    // Gemensam svensk mappning för både SHL & HockeyAllsvenskan (normaliserade nycklar utan å/ä/ö)
+    // Gemensam lista så att upp- och nedflyttade lag alltid funkar i båda ligorna.
+    private static readonly Dictionary<string, string[]> SwedishTeamMap = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["frolunda hc"] = ["FHC", "FRO", "Frölunda", "Frölunda HC"],
+        ["frolunda indians"] = ["FHC", "FRO", "Frölunda", "Frölunda HC"],
+        ["frolunda"] = ["FHC", "FRO", "Frölunda", "Frölunda HC"],
+        ["farjestad bk"] = ["FBK", "FAR", "Färjestad", "Färjestad BK"],
+        ["farjestads bk"] = ["FBK", "FAR", "Färjestad", "Färjestad BK"],
+        ["farjestad"] = ["FBK", "FAR", "Färjestad", "Färjestad BK"],
+        ["skelleftea aik"] = ["SKE", "SAIK", "Skellefteå", "Skellefteå AIK"],
+        ["skelleftea"] = ["SKE", "SAIK", "Skellefteå", "Skellefteå AIK"],
+        ["lulea hockey"] = ["LHF", "LUL", "Luleå", "Luleå Hockey"],
+        ["lulea hf"] = ["LHF", "LUL", "Luleå", "Luleå HF"],
+        ["lulea"] = ["LHF", "LUL", "Luleå", "Luleå Hockey"],
+        ["vaxjo lakers hc"] = ["VLH", "VAX", "Växjö", "Växjö Lakers"],
+        ["vaxjo lakers"] = ["VLH", "VAX", "Växjö", "Växjö Lakers"],
+        ["vaxjo"] = ["VLH", "VAX", "Växjö", "Växjö Lakers"],
+        ["rogle bk"] = ["RBK", "ROG", "Rögle", "Rögle BK"],
+        ["rogle"] = ["RBK", "ROG", "Rögle", "Rögle BK"],
+        ["orebro hk"] = ["OHK", "ORE", "Örebro", "Örebro HK"],
+        ["orebro"] = ["OHK", "ORE", "Örebro", "Örebro HK"],
+        ["linkoping hc"] = ["LHC", "LIN", "Linköping", "Linköping HC"],
+        ["linkopings hc"] = ["LHC", "LIN", "Linköping", "Linköping HC"],
+        ["linkoping"] = ["LHC", "LIN", "Linköping", "Linköping HC"],
+        ["hv71"] = ["HV71", "HV 71"],
+        ["hv 71"] = ["HV71", "HV 71"],
+        ["leksands if"] = ["LIF", "LEK", "Leksand", "Leksands IF"],
+        ["leksand"] = ["LIF", "LEK", "Leksand", "Leksands IF"],
+        ["if malmo redhawks"] = ["MIF", "MAL", "Malmö", "Malmö Redhawks"],
+        ["malmo redhawks"] = ["MIF", "MAL", "Malmö", "Malmö Redhawks"],
+        ["malmo"] = ["MIF", "MAL", "Malmö", "Malmö Redhawks"],
+        ["timra ik"] = ["TIK", "TIM", "Timrå", "Timrå IK"],
+        ["timra"] = ["TIK", "TIM", "Timrå", "Timrå IK"],
+        ["brynas if"] = ["BIF", "BRY", "Brynäs", "Brynäs IF"],
+        ["brynas"] = ["BIF", "BRY", "Brynäs", "Brynäs IF"],
+        ["modo hockey"] = ["MODO", "MOD", "MoDo", "MODO Hockey"],
+        ["modo"] = ["MODO", "MOD", "MoDo", "MODO Hockey"],
+        ["djurgardens if"] = ["DIF", "DJU", "Djurgården", "Djurgårdens IF"],
+        ["djurgarden hockey"] = ["DIF", "DJU", "Djurgården", "Djurgårdens IF"],
+        ["djurgarden"] = ["DIF", "DJU", "Djurgården", "Djurgårdens IF"],
+        ["if bjorkloven"] = ["IFB", "BJO", "Björklöven", "IF Björklöven"],
+        ["bjorkloven"] = ["IFB", "BJO", "Björklöven", "IF Björklöven"],
+        ["aik"] = ["AIK", "AIK IF"],
+        ["aik if"] = ["AIK", "AIK IF"],
+        ["aik ishockey"] = ["AIK", "AIK IF"],
+        ["bik karlskoga"] = ["BIK", "KAR", "Karlskoga", "BIK Karlskoga"],
+        ["karlskoga"] = ["BIK", "KAR", "Karlskoga", "BIK Karlskoga"],
+        ["sodertalje sk"] = ["SSK", "SOD", "Södertälje", "Södertälje SK"],
+        ["sodertalje"] = ["SSK", "SOD", "Södertälje", "Södertälje SK"],
+        ["mora ik"] = ["MIK", "MOR", "Mora", "Mora IK"],
+        ["mora"] = ["MIK", "MOR", "Mora", "Mora IK"],
+        ["vasteras ik"] = ["VIK", "VAS", "Västerås", "Västerås IK"],
+        ["vasteras"] = ["VIK", "VAS", "Västerås", "Västerås IK"],
+        ["ik oskarshamn"] = ["IKO", "OSK", "Oskarshamn", "IK Oskarshamn"],
+        ["oskarshamn"] = ["IKO", "OSK", "Oskarshamn", "IK Oskarshamn"],
+        ["almtuna is"] = ["AIS", "ALM", "Almtuna", "Almtuna IS"],
+        ["almtuna"] = ["AIS", "ALM", "Almtuna", "Almtuna IS"],
+        ["nybro vikings if"] = ["NYB", "NVIF", "Nybro", "Nybro Vikings"],
+        ["nybro vikings"] = ["NYB", "NVIF", "Nybro", "Nybro Vikings"],
+        ["nybro"] = ["NYB", "NVIF", "Nybro", "Nybro Vikings"],
+        ["kalmar hc"] = ["KHC", "KAL", "Kalmar", "Kalmar HC"],
+        ["kalmar"] = ["KHC", "KAL", "Kalmar", "Kalmar HC"],
+        ["ostersunds ik"] = ["OIK", "OST", "Östersund", "Östersunds IK"],
+        ["ostersund"] = ["OIK", "OST", "Östersund", "Östersunds IK"],
+        ["tingsryds aif"] = ["TAIF", "TIN", "Tingsryd", "Tingsryds AIF"],
+        ["tingsryd"] = ["TAIF", "TIN", "Tingsryd", "Tingsryds AIF"],
+        ["vimmerby hc"] = ["VHC", "VIM", "Vimmerby", "Vimmerby HC"],
+        ["vimmerby"] = ["VHC", "VIM", "Vimmerby", "Vimmerby HC"],
+        ["if troja ljungby"] = ["TRO", "IFTL", "Troja-Ljungby"],
+        ["troja ljungby"] = ["TRO", "IFTL", "Troja-Ljungby"],
+        ["hc vita hasten"] = ["VHH", "VIT", "Vita Hästen"],
+        ["vita hasten"] = ["VHH", "VIT", "Vita Hästen"],
+        ["kristianstads ik"] = ["KIK", "KRI", "Kristianstad"],
+        ["kristianstad"] = ["KIK", "KRI", "Kristianstad"],
+        ["vasterviks ik"] = ["VIKV", "VVS", "Västervik"],
+        ["vastervik"] = ["VIKV", "VVS", "Västervik"],
+        ["visby roma hk"] = ["VIS", "Visby", "Visby Roma"],
+        ["visby roma"] = ["VIS", "Visby", "Visby Roma"],
+        ["visby"] = ["VIS", "Visby", "Visby Roma"],
+    };
+
     public OddsApiService(HttpClient http)
     {
         _http = http;
@@ -99,7 +181,10 @@ public class OddsApiService
         if (string.IsNullOrWhiteSpace(apiKey))
             throw new InvalidOperationException("Ange din API-nyckel från The Odds API först.");
 
-        var codeSet = new HashSet<string>(availableMoneyPuckCodes, StringComparer.OrdinalIgnoreCase);
+        var loadedList = availableMoneyPuckCodes.Where(c => !string.IsNullOrWhiteSpace(c)).ToList();
+        var loadedByNorm = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var code in loadedList)
+            loadedByNorm.TryAdd(NormalizeTeamKey(code), code);
 
         string bookmakersParam = string.IsNullOrWhiteSpace(preferredBookmakerKey)
             ? "unibet_se"
@@ -145,8 +230,8 @@ public class OddsApiService
                 StartTimeLocal = ev.CommenceTimeUtc.ToLocalTime(),
                 HomeTeamFull = ev.HomeTeam,
                 AwayTeamFull = ev.AwayTeam,
-                HomeCode = ResolveTeamCode(ev.HomeTeam, codeSet, sportKey),
-                AwayCode = ResolveTeamCode(ev.AwayTeam, codeSet, sportKey)
+                HomeCode = ResolveTeamCode(ev.HomeTeam, loadedByNorm, sportKey),
+                AwayCode = ResolveTeamCode(ev.AwayTeam, loadedByNorm, sportKey)
             };
 
             // 1. Separera Moneyline (2 utfall) och 60 min 1X2 (3 utfall inkl. Draw/Tie)
@@ -239,21 +324,79 @@ public class OddsApiService
         return result;
     }
 
-    private static string ResolveTeamCode(string apiTeamName, HashSet<string> loadedCodes, string sportKey)
+    private static string ResolveTeamCode(string apiTeamName, Dictionary<string, string> loadedByNorm, string sportKey)
     {
-        var map = sportKey.Equals("icehockey_ahl", StringComparison.OrdinalIgnoreCase)
-            ? AhlTeamMap
-            : NhlTeamMap;
+        bool isSwedish = sportKey.Equals("icehockey_sweden_hockey_league", StringComparison.OrdinalIgnoreCase)
+            || sportKey.Equals("icehockey_sweden_allsvenskan", StringComparison.OrdinalIgnoreCase);
 
-        if (map.TryGetValue(apiTeamName.Trim(), out var candidates))
+        bool isAhl = sportKey.Equals("icehockey_ahl", StringComparison.OrdinalIgnoreCase);
+
+        string normName = NormalizeTeamKey(apiTeamName);
+
+        // 1. Direktträff mot det som finns i den inlästa CSV-filen
+        if (loadedByNorm.TryGetValue(normName, out var exactMatch))
+            return exactMatch;
+
+        // 2. Slå upp i rätt ligas ordbok
+        var map = isSwedish ? SwedishTeamMap : (isAhl ? AhlTeamMap : NhlTeamMap);
+        string lookupKey = isSwedish ? normName : apiTeamName.Trim();
+
+        if (map.TryGetValue(lookupKey, out var candidates))
+            return PickLoadedCandidate(candidates, loadedByNorm);
+
+        // 3. För svenska lag: testa även utan klubbändelse (IF, IK, HC, HF, BK, Hockey m.m.)
+        if (isSwedish)
         {
-            foreach (var c in candidates)
+            string stripped = StripSwedishSuffixes(normName);
+            if (stripped != normName)
             {
-                if (loadedCodes.Contains(c))
-                    return c;
+                if (loadedByNorm.TryGetValue(stripped, out var strippedMatch))
+                    return strippedMatch;
+                if (map.TryGetValue(stripped, out var strippedCandidates))
+                    return PickLoadedCandidate(strippedCandidates, loadedByNorm);
             }
-            return candidates[0];
         }
+
         return apiTeamName;
+    }
+
+    private static string PickLoadedCandidate(string[] candidates, Dictionary<string, string> loadedByNorm)
+    {
+        foreach (var c in candidates)
+        {
+            if (loadedByNorm.TryGetValue(NormalizeTeamKey(c), out var actual))
+                return actual;
+        }
+        return candidates[0];
+    }
+
+    private static string StripSwedishSuffixes(string normName)
+    {
+        string[] suffixes = [" hockey", " if", " ik", " hk", " hc", " hf", " bk", " is", " sk", " aif", " aik"];
+        foreach (var suffix in suffixes)
+        {
+            if (normName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+                return normName[..^suffix.Length].Trim();
+        }
+        return normName;
+    }
+
+    private static string NormalizeTeamKey(string input)
+    {
+        var s = input.Trim().ToLowerInvariant()
+            .Replace("å", "a")
+            .Replace("ä", "a")
+            .Replace("ö", "o")
+            .Replace("é", "e")
+            .Replace("è", "e")
+            .Replace("á", "a")
+            .Replace(".", "")
+            .Replace("-", " ")
+            .Replace("/", " ");
+
+        while (s.Contains("  "))
+            s = s.Replace("  ", " ");
+
+        return s.Trim();
     }
 }
