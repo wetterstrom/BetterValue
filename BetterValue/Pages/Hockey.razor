@@ -18,13 +18,20 @@
 
         <div class="border-top pt-3 text-start mx-auto" style="max-width: 820px;">
             <div class="row g-2 align-items-end">
-                <div class="col-md-5">
+                <div class="col-md-4">
                     <label class="form-label small fw-bold mb-1">The Odds API-nyckel (sparas i webbläsaren)</label>
                     <input type="password"
                            class="form-control form-control-sm shadow-sm"
                            placeholder="Klistra in din API-nyckel..."
                            @bind="oddsApiKey"
                            @bind:after="SaveApiKeyAsync" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold mb-1">Liga</label>
+                    <select class="form-select form-select-sm shadow-sm" @bind="selectedLeague">
+                        <option value="icehockey_nhl">NHL</option>
+                        <option value="icehockey_ahl">AHL</option>
+                    </select>
                 </div>
                 <div class="col-md-3">
                     <label class="form-label small fw-bold mb-1">Spelbolag</label>
@@ -38,11 +45,11 @@
                         <option value="mrgreen_se">Mr Green (SE)</option>
                     </select>
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <button class="btn btn-sm btn-primary fw-bold w-100 shadow-sm"
                             disabled="@(isFetchingOdds || !teams.Any() || string.IsNullOrWhiteSpace(oddsApiKey))"
                             @onclick="FetchAndScanNhlOddsAsync">
-                        @(isFetchingOdds ? "Hämtar NHL-odds..." : "🔄 Hämta & Skanna NHL-odds")
+                        @(isFetchingOdds ? "Hämtar odds..." : $"🔄 Skanna {(selectedLeague == "icehockey_ahl" ? "AHL" : "NHL")}-odds")
                     </button>
                 </div>
             </div>
@@ -317,6 +324,7 @@
 
     private List<HockeyScannerRow> scannerRows = new();
     private List<HockeyScannerResult> scannedResults = new();
+    private string selectedLeague = "icehockey_nhl";
 
     protected override async Task OnInitializedAsync()
     {
@@ -363,6 +371,11 @@
             isLoading = false;
         }
 
+        bool looksLikeAhl = (e.File?.Name.Contains("ahl", StringComparison.OrdinalIgnoreCase) ?? false)
+            || (teams.Any(t => t.team.Equals("HER", StringComparison.OrdinalIgnoreCase))
+                && !teams.Any(t => t.team.Equals("EDM", StringComparison.OrdinalIgnoreCase)));
+                selectedLeague = looksLikeAhl ? "icehockey_ahl" : "icehockey_nhl";
+
         // Automatisk hämtning + skanning direkt när teams.csv laddats in
         if (teams.Any() && !string.IsNullOrWhiteSpace(oddsApiKey))
         {
@@ -371,6 +384,7 @@
     }
 
     private async Task FetchAndScanNhlOddsAsync()
+
     {
         if (!teams.Any() || string.IsNullOrWhiteSpace(oddsApiKey))
             return;
@@ -384,7 +398,7 @@
                 .Select(t => t.team)
                 .Where(code => !string.IsNullOrWhiteSpace(code));
 
-            var res = await OddsApi.GetUpcomingNhlOddsAsync(oddsApiKey, loadedCodes, selectedBookmaker);
+            var res = await OddsApi.GetUpcomingNhlOddsAsync(oddsApiKey, loadedCodes, selectedBookmaker, selectedLeague);
             oddsRemaining = res.RequestsRemaining;
             fetchedFixturesCount = res.Fixtures.Count;
 

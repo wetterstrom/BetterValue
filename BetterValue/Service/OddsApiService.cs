@@ -47,15 +47,54 @@ public class OddsApiService
         ["Winnipeg Jets"] = ["WPG"]
     };
 
+    // Mappar The Odds API:s fullständiga AHL-namn -> koderna i ahl_teams.csv
+    private static readonly Dictionary<string, string[]> AhlTeamMap = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Abbotsford Canucks"] = ["ABB"],
+        ["Bakersfield Condors"] = ["BAK"],
+        ["Belleville Senators"] = ["BEL"],
+        ["Calgary Wranglers"] = ["CGY"],
+        ["Chicago Wolves"] = ["CHI"],
+        ["Cleveland Monsters"] = ["CLE"],
+        ["Charlotte Checkers"] = ["CLT"],
+        ["Colorado Eagles"] = ["COL"],
+        ["Coachella Valley Firebirds"] = ["CV"],
+        ["Grand Rapids Griffins"] = ["GR"],
+        ["Hamilton Hammers"] = ["HAM"],
+        ["Hershey Bears"] = ["HER"],
+        ["Hartford Wolf Pack"] = ["HFD"],
+        ["Henderson Silver Knights"] = ["HSK"],
+        ["Iowa Wild"] = ["IA"],
+        ["Laval Rocket"] = ["LAV"],
+        ["Lehigh Valley Phantoms"] = ["LV"],
+        ["Manitoba Moose"] = ["MB"],
+        ["Milwaukee Admirals"] = ["MIL"],
+        ["Ontario Reign"] = ["ONT"],
+        ["Providence Bruins"] = ["PRO"],
+        ["Rockford IceHogs"] = ["RFD"],
+        ["Rochester Americans"] = ["ROC"],
+        ["San Diego Gulls"] = ["SD"],
+        ["San Jose Barracuda"] = ["SJ"],
+        ["Springfield Thunderbirds"] = ["SPR"],
+        ["Syracuse Crunch"] = ["SYR"],
+        ["Texas Stars"] = ["TEX"],
+        ["Toronto Marlies"] = ["TOR"],
+        ["Tucson Roadrunners"] = ["TUC"],
+        ["Utica Comets"] = ["UTC"],
+        ["Wilkes-Barre/Scranton Penguins"] = ["WBS"],
+        ["W-B/Scranton Penguins"] = ["WBS"]
+    };
+
     public OddsApiService(HttpClient http)
     {
         _http = http;
     }
 
     public async Task<NhlOddsFetchResult> GetUpcomingNhlOddsAsync(
-    string apiKey,
-    IEnumerable<string> availableMoneyPuckCodes,
-    string? preferredBookmakerKey = null)
+        string apiKey,
+        IEnumerable<string> availableMoneyPuckCodes,
+        string? preferredBookmakerKey = null,
+        string sportKey = "icehockey_nhl")
     {
         if (string.IsNullOrWhiteSpace(apiKey))
             throw new InvalidOperationException("Ange din API-nyckel från The Odds API först.");
@@ -66,7 +105,7 @@ public class OddsApiService
             ? "unibet_se"
             : preferredBookmakerKey.Trim();
 
-        string url = $"https://api.the-odds-api.com/v4/sports/icehockey_nhl/odds" +
+        string url = $"https://api.the-odds-api.com/v4/sports/{Uri.EscapeDataString(sportKey)}/odds" +
                      $"?apiKey={Uri.EscapeDataString(apiKey.Trim())}" +
                      $"&regions=se&bookmakers={Uri.EscapeDataString(bookmakersParam)}" +
                      $"&markets=h2h,totals&oddsFormat=decimal";
@@ -94,6 +133,7 @@ public class OddsApiService
 
         foreach (var ev in events.OrderBy(e => e.CommenceTimeUtc))
         {
+            // Hoppa över matcher som redan har startat
             if (ev.CommenceTimeUtc < nowUtc.AddMinutes(-5))
                 continue;
 
@@ -105,8 +145,8 @@ public class OddsApiService
                 StartTimeLocal = ev.CommenceTimeUtc.ToLocalTime(),
                 HomeTeamFull = ev.HomeTeam,
                 AwayTeamFull = ev.AwayTeam,
-                HomeCode = ResolveTeamCode(ev.HomeTeam, codeSet),
-                AwayCode = ResolveTeamCode(ev.AwayTeam, codeSet)
+                HomeCode = ResolveTeamCode(ev.HomeTeam, codeSet, sportKey),
+                AwayCode = ResolveTeamCode(ev.AwayTeam, codeSet, sportKey)
             };
 
             // 1. Separera Moneyline (2 utfall) och 60 min 1X2 (3 utfall inkl. Draw/Tie)
@@ -199,13 +239,17 @@ public class OddsApiService
         return result;
     }
 
-    private static string ResolveTeamCode(string apiTeamName, HashSet<string> moneyPuckCodes)
+    private static string ResolveTeamCode(string apiTeamName, HashSet<string> loadedCodes, string sportKey)
     {
-        if (NhlTeamMap.TryGetValue(apiTeamName.Trim(), out var candidates))
+        var map = sportKey.Equals("icehockey_ahl", StringComparison.OrdinalIgnoreCase)
+            ? AhlTeamMap
+            : NhlTeamMap;
+
+        if (map.TryGetValue(apiTeamName.Trim(), out var candidates))
         {
             foreach (var c in candidates)
             {
-                if (moneyPuckCodes.Contains(c))
+                if (loadedCodes.Contains(c))
                     return c;
             }
             return candidates[0];
