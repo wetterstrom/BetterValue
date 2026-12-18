@@ -79,39 +79,75 @@
                     </div>
                 </div>
 
-                @if (calcResult != null)
+                @if (calcResult != null && calcP1 != null && calcP2 != null)
                 {
                     <div class="row g-3 mt-3 text-center">
                         <div class="col-md-4">
-                            <div class="p-3 bg-light rounded">
-                                <div class="small text-muted">@selectedPlayer1</div>
+                            <div class="p-3 bg-light rounded h-100">
+                                <div class="fw-bold">@calcP1.Name @(calcP1.LatestRank > 0 ? $"(#{calcP1.LatestRank})" : "")</div>
                                 <div class="fs-4 fw-bold text-primary">@((calcResult.Player1Win * 100).ToString("F1"))%</div>
                                 <div class="small">Fair odds: <strong>@FormatFairOdds(calcResult.Player1Win)</strong></div>
-                                <div class="small text-muted">Hold: @((calcResult.Player1HoldProb * 100).ToString("F1"))% | @(selectedBestOf == 5 ? "3-0" : "2-0"): @FormatFairOdds(calcResult.Player1StraightSets)</div>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="p-3 bg-light rounded">
-                                <div class="small text-muted">Förväntade game</div>
-                                <div class="fs-4 fw-bold">@calcResult.ExpectedTotalGames.ToString("F1")</div>
-                                @{
-                                    double midLine = selectedBestOf == 5 ? 38.5 : 22.5;
-                                }
-                                <div class="small">
-                                    Över @midLine: <strong>@FormatFairOdds(calcResult.OverGamesProb(midLine))</strong> |
-                                    Under @midLine: <strong>@FormatFairOdds(calcResult.UnderGamesProb(midLine))</strong>
+                                <div class="small text-muted">
+                                    Hold: @((calcResult.Player1HoldProb * 100).ToString("F1"))% | @(selectedBestOf == 5 ? "3-0" : "2-0"): @FormatFairOdds(calcResult.Player1StraightSets)
+                                </div>
+                                <hr class="my-2" />
+                                <div class="small text-muted">
+                                    Elo: <strong>@Math.Round(calcP1.OverallElo)</strong> (@selectedSurface: @Math.Round(calcP1.GetSurfaceElo(selectedSurface)))
+                                </div>
+                                <div class="small text-muted">
+                                    Matcher: <strong>@calcP1.GetSurfaceMatches(selectedSurface)</strong> @selectedSurface / @calcP1.TotalEloMatches tot
+                                    @(calcP1.Overall.AvgOpponentRank > 0 ? $" | Snittmotst: #{Math.Round(calcP1.Overall.AvgOpponentRank)}" : "")
                                 </div>
                             </div>
                         </div>
+
                         <div class="col-md-4">
-                            <div class="p-3 bg-light rounded">
-                                <div class="small text-muted">@selectedPlayer2</div>
+                            <div class="p-3 bg-light rounded h-100 d-flex flex-column justify-content-center">
+                                <div class="small text-muted">50/50-lina (Snitt: @calcResult.ExpectedTotalGames.ToString("F1"))</div>
+                                <div class="fs-4 fw-bold">@calcResult.MedianGamesLine.ToString("F1") game</div>
+                                <div class="small mt-1">
+                                    Över @calcResult.MedianGamesLine: <strong>@FormatFairOdds(calcResult.OverGamesProb(calcResult.MedianGamesLine))</strong> |
+                                    Under @calcResult.MedianGamesLine: <strong>@FormatFairOdds(calcResult.UnderGamesProb(calcResult.MedianGamesLine))</strong>
+                                </div>
+                                <hr class="my-2" />
+                                <div class="small text-muted">
+                                    Elo-modell: <strong>@((calcResult.Player1EloWin * 100).ToString("F0"))%</strong> – @((100 - calcResult.Player1EloWin * 100).ToString("F0"))%
+                                </div>
+                                <div class="small text-muted">
+                                    Serve/Retur: <strong>@((calcResult.Player1PureServeWin * 100).ToString("F0"))%</strong> – @((100 - calcResult.Player1PureServeWin * 100).ToString("F0"))%
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="p-3 bg-light rounded h-100">
+                                <div class="fw-bold">@calcP2.Name @(calcP2.LatestRank > 0 ? $"(#{calcP2.LatestRank})" : "")</div>
                                 <div class="fs-4 fw-bold text-primary">@((calcResult.Player2Win * 100).ToString("F1"))%</div>
                                 <div class="small">Fair odds: <strong>@FormatFairOdds(calcResult.Player2Win)</strong></div>
-                                <div class="small text-muted">Hold: @((calcResult.Player2HoldProb * 100).ToString("F1"))% | @(selectedBestOf == 5 ? "0-3" : "0-2"): @FormatFairOdds(calcResult.Player2StraightSets)</div>
+                                <div class="small text-muted">
+                                    Hold: @((calcResult.Player2HoldProb * 100).ToString("F1"))% | @(selectedBestOf == 5 ? "0-3" : "0-2"): @FormatFairOdds(calcResult.Player2StraightSets)
+                                </div>
+                                <hr class="my-2" />
+                                <div class="small text-muted">
+                                    Elo: <strong>@Math.Round(calcP2.OverallElo)</strong> (@selectedSurface: @Math.Round(calcP2.GetSurfaceElo(selectedSurface)))
+                                </div>
+                                <div class="small text-muted">
+                                    Matcher: <strong>@calcP2.GetSurfaceMatches(selectedSurface)</strong> @selectedSurface / @calcP2.TotalEloMatches tot
+                                    @(calcP2.Overall.AvgOpponentRank > 0 ? $" | Snittmotst: #{Math.Round(calcP2.Overall.AvgOpponentRank)}" : "")
+                                </div>
                             </div>
                         </div>
                     </div>
+
+                    @if (calcResult.Warnings.Any())
+                    {
+                        <div class="alert alert-warning mt-3 mb-0 py-2">
+                            @foreach (var warn in calcResult.Warnings)
+                            {
+                                <div class="small">@warn</div>
+                            }
+                        </div>
+                    }
                 }
             </div>
         </div>
@@ -216,6 +252,8 @@
     private string selectedSurface = "Hard";
     private int selectedBestOf = 3;
     private TennisPrediction? calcResult;
+    private TennisPlayerStats? calcP1;
+    private TennisPlayerStats? calcP2;
 
     private List<TennisScannerRow> scannerRows = new();
     private List<TennisScannerResult> scannedResults = new();
@@ -252,11 +290,11 @@
 
     private void CalculateMatch()
     {
-        var p1 = players.FirstOrDefault(p => p.Name.Equals(selectedPlayer1, StringComparison.OrdinalIgnoreCase));
-        var p2 = players.FirstOrDefault(p => p.Name.Equals(selectedPlayer2, StringComparison.OrdinalIgnoreCase));
-        if (p1 != null && p2 != null)
+        calcP1 = players.FirstOrDefault(p => p.Name.Equals(selectedPlayer1, StringComparison.OrdinalIgnoreCase));
+        calcP2 = players.FirstOrDefault(p => p.Name.Equals(selectedPlayer2, StringComparison.OrdinalIgnoreCase));
+        if (calcP1 != null && calcP2 != null)
         {
-            calcResult = TennisMarkov.CalculateProbabilities(p1, p2, tourAverages, selectedSurface, selectedBestOf);
+            calcResult = TennisMarkov.CalculateProbabilities(calcP1, calcP2, tourAverages, selectedSurface, selectedBestOf);
         }
     }
 

@@ -1,29 +1,93 @@
 ﻿@page "/"
 
-<PageTitle>BetterValue - Start</PageTitle>
+<PageTitle>Hem - BetterValue</PageTitle>
 
-<div class="container py-5 text-center">
-    <h1 class="display-4 fw-bold mb-4 text-primary">Välkommen till BetterValue</h1>
-    <p class="lead mb-5 text-muted">Ditt analytiska verktyg för att hitta +EV (Positive Expected Value) på sportmarknaden.</p>
+<div class="container py-4">
+    <div class="text-center mb-5">
+        <h1 class="fw-bold">BetterValue</h1>
+        <p class="text-muted mb-0">
+            Ladda ner dagens datafiler direkt härifrån och hoppa sedan in i respektive sport för analys och +EV-skanning.
+        </p>
+    </div>
 
-    <div class="row justify-content-center gap-4">
-        <div class="col-md-5">
-            <div class="card premium-card h-100 border-0 shadow-sm" style="background: linear-gradient(145deg, #ffffff, #f1f5f9);">
-                <div class="card-body p-5">
-                    <span class="display-1 d-block mb-3">⚽</span>
-                    <h3 class="fw-bold">Fotboll</h3>
-                    <p class="text-muted mb-4">Läs in historik från Football-Data och hitta värdespel baserat på förväntade mål.</p>
-                    <a href="fotboll" class="btn btn-premium-blue px-4 py-2 fw-bold w-100">Öppna Fotboll</a>
+    <div class="row g-4">
+        <!-- FOTBOLL -->
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex flex-column">
+                    <h4 class="fw-bold mb-2">⚽ Fotboll</h4>
+                    <p class="text-muted small flex-grow-1">
+                        Poisson-modell för 1X2, Över/Under och automatisk skanner mot kommande omgångens odds.
+                    </p>
+
+                    <div class="d-grid gap-2 mb-3">
+                        <a href="https://www.football-data.co.uk/fixtures.csv"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="btn btn-outline-success btn-sm">
+                            ⬇️ Ladda ner Fixtures (.csv)
+                        </a>
+                        <a href="https://www.football-data.co.uk/mmz4281/2627/all-euro-data-2026-2027.xlsx"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="btn btn-outline-success btn-sm">
+                            ⬇️ Ladda ner Season 2026/2027 (.xlsx)
+                        </a>
+                    </div>
+
+                    <a href="upload" class="btn btn-primary fw-bold w-100">
+                        Öppna Fotboll →
+                    </a>
                 </div>
             </div>
         </div>
-        <div class="col-md-5">
-            <div class="card premium-card h-100 border-0 shadow-sm" style="background: linear-gradient(145deg, #ffffff, #f1f5f9);">
-                <div class="card-body p-5">
-                    <span class="display-1 d-block mb-3">🏒</span>
-                    <h3 class="fw-bold">Ishockey</h3>
-                    <p class="text-muted mb-4">Simulera NHL-matcher med MoneyPuck-data och Poisson-fördelning för att slå bolagen.</p>
-                    <a href="hockey" class="btn btn-premium-success px-4 py-2 fw-bold w-100">Öppna Hockey</a>
+
+        <!-- HOCKEY -->
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex flex-column">
+                    <h4 class="fw-bold mb-2">🏒 Hockey (NHL)</h4>
+                    <p class="text-muted small flex-grow-1">
+                        Lagbaserad NHL-analys och värdeskanner byggd på MoneyPucks säsongsstatistik.
+                    </p>
+
+                    <div class="d-grid gap-2 mb-3">
+                        <a href="https://moneypuck.com/moneypuck/playerData/seasonSummary/2026/regular/teams.csv"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="btn btn-outline-info btn-sm text-dark">
+                            ⬇️ Ladda ner Team Level 2026/27 (.csv)
+                        </a>
+                    </div>
+
+                    <a href="hockey" class="btn btn-primary fw-bold w-100">
+                        Öppna Hockey →
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- TENNIS -->
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex flex-column">
+                    <h4 class="fw-bold mb-2">🎾 Tennis</h4>
+                    <p class="text-muted small flex-grow-1">
+                        Underlags-Elo och motståndarjusterad Serve/Retur-modell (Markovkedja) för ATP, WTA och Challenger.
+                    </p>
+
+                    <div class="d-grid gap-2 mb-3">
+                        <a href="https://stats.tennismylife.org/tennis-match-database"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="btn btn-outline-secondary btn-sm">
+                            ↗ Öppna TennisMyLife (välj ATP / Challenger)
+                        </a>
+                    </div>
+
+                    <a href="tennis" class="btn btn-primary fw-bold w-100">
+                        Öppna Tennis →
+                    </a>
                 </div>
             </div>
         </div>

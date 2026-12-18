@@ -3,20 +3,70 @@
 @using BetterValue.Service
 @inject IHockeyCsvParserService HockeyCsvParser
 @inject HockeyPoissonService PoissonService
+@inject OddsApiService OddsApi
+@inject IJSRuntime JS
 
 <PageTitle>OddsAnalytics - Hockey</PageTitle>
 
 <div class="container py-4">
     <h2 class="mb-4 fw-bold">🏒 Hockey-Skanner (Poisson + Special Teams)</h2>
 
-    <div class="upload-zone-premium p-5 mb-5 text-center">
+    <!-- UPPLADDNING + THE ODDS API -->
+    <div class="upload-zone-premium p-4 p-md-5 mb-4 text-center">
         <h5 class="mb-3 text-primary fw-bold">Läs in Hockey-data (MoneyPuck teams.csv)</h5>
-        <InputFile OnChange="@HandleFileSelected" accept=".csv" class="form-control w-50 mx-auto shadow-sm" />
+        <InputFile OnChange="@HandleFileSelected" accept=".csv" class="form-control w-50 mx-auto shadow-sm mb-4" />
+
+        <div class="border-top pt-3 text-start mx-auto" style="max-width: 820px;">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-5">
+                    <label class="form-label small fw-bold mb-1">The Odds API-nyckel (sparas i webbläsaren)</label>
+                    <input type="password"
+                           class="form-control form-control-sm shadow-sm"
+                           placeholder="Klistra in din API-nyckel..."
+                           @bind="oddsApiKey"
+                           @bind:after="SaveApiKeyAsync" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold mb-1">Spelbolag</label>
+                    <select class="form-select form-select-sm shadow-sm" @bind="selectedBookmaker">
+                        <option value="unibet_se">Unibet (SE)</option>
+                        <option value="unibet_se,betsson,leovegas_se,nordicbet,svenskaspel_se">Bästa svenska bolag</option>
+                        <option value="betsson">Betsson</option>
+                        <option value="leovegas_se">LeoVegas (SE)</option>
+                        <option value="nordicbet">NordicBet</option>
+                        <option value="svenskaspel_se">Svenska Spel</option>
+                        <option value="mrgreen_se">Mr Green (SE)</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <button class="btn btn-sm btn-primary fw-bold w-100 shadow-sm"
+                            disabled="@(isFetchingOdds || !teams.Any() || string.IsNullOrWhiteSpace(oddsApiKey))"
+                            @onclick="FetchAndScanNhlOddsAsync">
+                        @(isFetchingOdds ? "Hämtar NHL-odds..." : "🔄 Hämta & Skanna NHL-odds")
+                    </button>
+                </div>
+            </div>
+
+            @if (oddsRemaining.HasValue)
+            {
+                <div class="small text-muted mt-2">
+                    ✅ Hämtade <strong>@fetchedFixturesCount</strong> kommande NHL-matcher. API-kvot kvar denna månad: <strong>@oddsRemaining</strong> credits.
+                </div>
+            }
+            @if (!string.IsNullOrEmpty(oddsError))
+            {
+                <div class="alert alert-warning mt-2 mb-0 py-2 small">@oddsError</div>
+            }
+        </div>
     </div>
 
     @if (isLoading)
     {
         <div class="alert alert-info shadow-sm">Beräknar 5v5, Special Teams och ligasnitt...</div>
+    }
+    @if (isFetchingOdds)
+    {
+        <div class="alert alert-info shadow-sm">Hämtar nattens NHL-odds från The Odds API och skannar efter +EV...</div>
     }
 
     @if (teams != null && teams.Any())
@@ -27,10 +77,53 @@
             {
                 <span class="ms-2 fw-normal">
                     (Ligasnitt: @leagueAverages.AllAvg.ToString("F2") mål/lag
-                    @(leagueAverages.EsAvg > 0 ? $" • 5v5 + PP/PK aktivt" : " • Total-läge"))
+                    @(leagueAverages.EsAvg > 0 ? " • 5v5 + PP/PK aktivt" : " • Total-läge"))
                 </span>
             }
         </div>
+
+        <!-- HITTADE VÄRDESPEL VISAS DIREKT HÖGST UPP NÄR SKANNERN KÖRTS -->
+        @if (scannedResults.Any())
+        {
+            <h4 class="mb-3 fw-bold">✅ Hittade Värdespel (+EV)</h4>
+            <div class="premium-table-container mb-5">
+                <table class="table table-hover premium-table mb-0 align-middle">
+                    <thead class="bg-success text-white">
+                        <tr>
+                            <th>Tid</th>
+                            <th>Match</th>
+                            <th>Sim. xG</th>
+                            <th>Speltips</th>
+                            <th>Din Chans</th>
+                            <th>Odds</th>
+                            <th>Spelbolag</th>
+                            <th>Edge (+EV)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var res in scannedResults)
+                        {
+                            <tr>
+                                <td class="small text-muted">@res.StartTime</td>
+                                <td class="fw-bold">@res.Match</td>
+                                <td class="text-muted">@res.ExpectedGoals</td>
+                                <td><span class="badge bg-primary fs-6 shadow-sm">@res.Pick</span></td>
+                                <td>@((res.Prob * 100).ToString("F1"))%</td>
+                                <td class="fw-semibold">@res.Odds.ToString("F2")</td>
+                                <td class="small text-muted">@res.Bookie</td>
+                                <td><span class="ev-badge">+@((res.EV * 100).ToString("F1"))%</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else if (hasRunScanner && !isFetchingOdds)
+        {
+            <div class="alert alert-secondary shadow-sm mb-4">
+                Skanningen är klar – inga +EV-spel hittades på de nuvarande oddsen.
+            </div>
+        }
 
         <!-- ENKLA KALKYLATORN -->
         <div class="row mb-3">
@@ -139,6 +232,7 @@
             <table class="table table-hover premium-table mb-0 align-middle">
                 <thead>
                     <tr>
+                        <th>Tid</th>
                         <th>Hemmalag</th>
                         <th>Bortalag</th>
                         <th>Odds 1 (ML)</th>
@@ -153,6 +247,7 @@
                     @foreach (var row in scannerRows)
                     {
                         <tr>
+                            <td class="small text-muted text-nowrap">@row.StartTime</td>
                             <td>
                                 <select class="form-select form-select-sm shadow-sm" @bind="row.HomeTeam">
                                     <option value="">Välj...</option>
@@ -194,38 +289,6 @@
             <button class="btn btn-secondary shadow-sm" @onclick="AddScannerRow">+ Lägg till match</button>
             <button class="btn-premium-success fw-bold px-4 py-2" @onclick="RunScanner">Skanna efter Värdespel</button>
         </div>
-
-        @if (scannedResults.Any())
-        {
-            <h4 class="mb-3 fw-bold">✅ Hittade Värdespel (+EV)</h4>
-            <div class="premium-table-container">
-                <table class="table table-hover premium-table mb-0">
-                    <thead class="bg-success text-white">
-                        <tr>
-                            <th>Match</th>
-                            <th>Sim. xG</th>
-                            <th>Speltips</th>
-                            <th>Din Chans</th>
-                            <th>Spelbolagets Odds</th>
-                            <th>Edge (+EV)</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var res in scannedResults)
-                        {
-                            <tr>
-                                <td class="fw-bold">@res.Match</td>
-                                <td class="text-muted">@res.ExpectedGoals</td>
-                                <td><span class="badge bg-primary fs-6 shadow-sm">@res.Pick</span></td>
-                                <td>@((res.Prob * 100).ToString("F1"))%</td>
-                                <td>@res.Odds.ToString("F2")</td>
-                                <td><span class="ev-badge">+@((res.EV * 100).ToString("F1"))%</span></td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        }
     }
 </div>
 
@@ -241,10 +304,50 @@
     private bool homeBackToBack = false;
     private bool awayBackToBack = false;
     private HockeyMatchProbabilities? calcResult;
+   
+
+    // The Odds API state
+    private string oddsApiKey = "";
+    private string selectedBookmaker = "unibet_se";
+    private bool isFetchingOdds;
+    private string? oddsError;
+    private int? oddsRemaining;
+    private int fetchedFixturesCount;
+    private bool hasRunScanner;
+
+    private List<HockeyScannerRow> scannerRows = new();
+    private List<HockeyScannerResult> scannedResults = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        for (int i = 0; i < 3; i++) AddScannerRow();
+
+        try
+        {
+            oddsApiKey = await JS.InvokeAsync<string?>("localStorage.getItem", "bettervalue_odds_api_key") ?? "";
+        }
+        catch
+        {
+            oddsApiKey = "";
+        }
+    }
+
+    private async Task SaveApiKeyAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("localStorage.setItem", "bettervalue_odds_api_key", oddsApiKey.Trim());
+        }
+        catch { }
+    }
 
     private async Task HandleFileSelected(InputFileChangeEventArgs e)
     {
         isLoading = true;
+        oddsError = null;
+        hasRunScanner = false;
+        scannedResults.Clear();
+
         try
         {
             var file = e.File;
@@ -255,13 +358,88 @@
                 calcResult = null;
             }
         }
-        finally { isLoading = false; }
+        finally
+        {
+            isLoading = false;
+        }
+
+        // Automatisk hämtning + skanning direkt när teams.csv laddats in
+        if (teams.Any() && !string.IsNullOrWhiteSpace(oddsApiKey))
+        {
+            await FetchAndScanNhlOddsAsync();
+        }
+    }
+
+    private async Task FetchAndScanNhlOddsAsync()
+    {
+        if (!teams.Any() || string.IsNullOrWhiteSpace(oddsApiKey))
+            return;
+
+        isFetchingOdds = true;
+        oddsError = null;
+
+        try
+        {
+            var loadedCodes = teams
+                .Select(t => t.team)
+                .Where(code => !string.IsNullOrWhiteSpace(code));
+
+            var res = await OddsApi.GetUpcomingNhlOddsAsync(oddsApiKey, loadedCodes, selectedBookmaker);
+            oddsRemaining = res.RequestsRemaining;
+            fetchedFixturesCount = res.Fixtures.Count;
+
+            scannerRows.Clear();
+            foreach (var f in res.Fixtures)
+            {
+                // Mappa endast Ö/U-odds om API-linan är exakt 5.5 eller 6.5 (så 6.0-linor aldrig ger fel +EV)
+                bool is55 = Math.Abs(f.TotalLine - 5.5) < 0.01;
+                bool is65 = Math.Abs(f.TotalLine - 6.5) < 0.01;
+
+                scannerRows.Add(new HockeyScannerRow
+                {
+                    StartTime = f.StartTimeLocal.ToString("dd/MM HH:mm"),
+                    HomeTeam = f.HomeCode,
+                    AwayTeam = f.AwayCode,
+                    Odds1 = f.HomeOdds,
+                    HomeBookie = f.HomeBookie,
+                    Odds2 = f.AwayOdds,
+                    AwayBookie = f.AwayBookie,
+                    GoalLine = is65 ? "6.5" : "5.5",
+                    OddsOver = (is55 || is65) ? f.OverOdds : 0,
+                    OverBookie = (is55 || is65) ? f.OverBookie : "",
+                    OddsUnder = (is55 || is65) ? f.UnderOdds : 0,
+                    UnderBookie = (is55 || is65) ? f.UnderBookie : "",
+                    Reg1Odds = f.Reg1Odds,
+                    Reg1Bookie = f.Reg1Bookie,
+                    RegXOdds = f.RegXOdds,
+                    RegXBookie = f.RegXBookie,
+                    Reg2Odds = f.Reg2Odds,
+                    Reg2Bookie = f.Reg2Bookie,
+                });
+            }
+
+            if (!scannerRows.Any())
+            {
+                AddScannerRow();
+                oddsError = "Inga kommande NHL-matcher med odds hittades för valt spelbolag just nu.";
+            }
+
+            RunScanner();
+        }
+        catch (Exception ex)
+        {
+            oddsError = ex.Message;
+        }
+        finally
+        {
+            isFetchingOdds = false;
+        }
     }
 
     private void CalculateMatch()
     {
-        var home = teams.FirstOrDefault(t => t.team == selectedHomeTeam);
-        var away = teams.FirstOrDefault(t => t.team == selectedAwayTeam);
+        var home = teams.FirstOrDefault(t => t.team.Equals(selectedHomeTeam, StringComparison.OrdinalIgnoreCase));
+        var away = teams.FirstOrDefault(t => t.team.Equals(selectedAwayTeam, StringComparison.OrdinalIgnoreCase));
         if (home != null && away != null)
         {
             calcResult = PoissonService.CalculateProbabilities(
@@ -273,72 +451,89 @@
 
     private static string FormatFairOdds(double prob) => prob > 0.001 ? (1.0 / prob).ToString("F2") : "-";
 
-    private List<HockeyScannerRow> scannerRows = new();
-    private List<HockeyScannerResult> scannedResults = new();
-
-    protected override void OnInitialized()
-    {
-        for (int i = 0; i < 3; i++) AddScannerRow();
-    }
-
     private void AddScannerRow() => scannerRows.Add(new HockeyScannerRow());
     private void RemoveScannerRow(HockeyScannerRow row) => scannerRows.Remove(row);
 
     private void RunScanner()
     {
         scannedResults.Clear();
+        hasRunScanner = true;
+
         foreach (var row in scannerRows)
         {
             if (string.IsNullOrEmpty(row.HomeTeam) || string.IsNullOrEmpty(row.AwayTeam)) continue;
 
-            var home = teams.FirstOrDefault(t => t.team == row.HomeTeam);
-            var away = teams.FirstOrDefault(t => t.team == row.AwayTeam);
+            var home = teams.FirstOrDefault(t => t.team.Equals(row.HomeTeam, StringComparison.OrdinalIgnoreCase));
+            var away = teams.FirstOrDefault(t => t.team.Equals(row.AwayTeam, StringComparison.OrdinalIgnoreCase));
 
             if (home != null && away != null)
             {
                 var probs = PoissonService.CalculateProbabilities(home, away, leagueAverages);
                 string matchName = $"{home.team} - {away.team}";
                 string xgText = $"{probs.ExpectedHomeGoals:F2} - {probs.ExpectedAwayGoals:F2}";
+                string startTime = string.IsNullOrWhiteSpace(row.StartTime) ? "-" : row.StartTime;
 
                 bool is65 = row.GoalLine == "6.5";
                 double overProb = is65 ? probs.Over65 : probs.Over55;
                 double underProb = is65 ? probs.Under65 : probs.Under55;
 
-                if (row.Odds1 > 1.0)
+                if (row.Reg1Odds > 1.0)
                 {
-                    double ev1 = (probs.HomeMoneyline * row.Odds1) - 1;
-                    if (ev1 > 0) scannedResults.Add(new HockeyScannerResult(matchName, xgText, "1 (ML)", ev1, probs.HomeMoneyline, row.Odds1));
+                    double evR1 = (probs.HomeWinReg * row.Reg1Odds) - 1;
+                    if (evR1 > 0)
+                        scannedResults.Add(new HockeyScannerResult(startTime, matchName, xgText, "1 (60 min)", evR1, probs.HomeWinReg, row.Reg1Odds, FormatBookie(row.Reg1Bookie)));
                 }
-                if (row.Odds2 > 1.0)
+                if (row.RegXOdds > 1.0)
                 {
-                    double ev2 = (probs.AwayMoneyline * row.Odds2) - 1;
-                    if (ev2 > 0) scannedResults.Add(new HockeyScannerResult(matchName, xgText, "2 (ML)", ev2, probs.AwayMoneyline, row.Odds2));
+                    double evRX = (probs.DrawReg * row.RegXOdds) - 1;
+                    if (evRX > 0)
+                        scannedResults.Add(new HockeyScannerResult(startTime, matchName, xgText, "X (60 min)", evRX, probs.DrawReg, row.RegXOdds, FormatBookie(row.RegXBookie)));
                 }
-                if (row.OddsOver > 1.0)
+                if (row.Reg2Odds > 1.0)
                 {
-                    double evO = (overProb * row.OddsOver) - 1;
-                    if (evO > 0) scannedResults.Add(new HockeyScannerResult(matchName, xgText, $"Över {row.GoalLine}", evO, overProb, row.OddsOver));
-                }
-                if (row.OddsUnder > 1.0)
-                {
-                    double evU = (underProb * row.OddsUnder) - 1;
-                    if (evU > 0) scannedResults.Add(new HockeyScannerResult(matchName, xgText, $"Under {row.GoalLine}", evU, underProb, row.OddsUnder));
+                    double evR2 = (probs.AwayWinReg * row.Reg2Odds) - 1;
+                    if (evR2 > 0)
+                        scannedResults.Add(new HockeyScannerResult(startTime, matchName, xgText, "2 (60 min)", evR2, probs.AwayWinReg, row.Reg2Odds, FormatBookie(row.Reg2Bookie)));
                 }
             }
         }
+
         scannedResults = scannedResults.OrderByDescending(r => r.EV).ToList();
     }
 
+    private static string FormatBookie(string? bookie) =>
+        string.IsNullOrWhiteSpace(bookie) ? "Manuell" : bookie;
+
     private class HockeyScannerRow
     {
+        public string StartTime { get; set; } = "";
         public string HomeTeam { get; set; } = "";
         public string AwayTeam { get; set; } = "";
         public double Odds1 { get; set; } = 0;
+        public string HomeBookie { get; set; } = "";
         public double Odds2 { get; set; } = 0;
+        public string AwayBookie { get; set; } = "";
         public string GoalLine { get; set; } = "5.5";
         public double OddsOver { get; set; } = 0;
+        public string OverBookie { get; set; } = "";
         public double OddsUnder { get; set; } = 0;
+        public string UnderBookie { get; set; } = "";
+        public double Reg1Odds { get; set; } = 0;
+        public string Reg1Bookie { get; set; } = "";
+        public double RegXOdds { get; set; } = 0;
+        public string RegXBookie { get; set; } = "";
+        public double Reg2Odds { get; set; } = 0;
+        public string Reg2Bookie { get; set; } = "";
     }
 
-    private record HockeyScannerResult(string Match, string ExpectedGoals, string Pick, double EV, double Prob, double Odds);
+    private record HockeyScannerResult(
+        string StartTime,
+        string Match,
+        string ExpectedGoals,
+        string Pick,
+        double EV,
+        double Prob,
+        double Odds,
+        string Bookie
+    );
 }

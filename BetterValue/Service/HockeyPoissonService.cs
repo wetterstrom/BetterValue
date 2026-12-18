@@ -33,6 +33,13 @@ public class HockeyMatchProbabilities
 
 public class HockeyPoissonService
 {
+    // Krympning mot ligasnittet (fiktiva "snittmatcher" som bromsar brus)
+    private const double EsPriorGames = 15.0;
+    private const double PpPriorGames = 40.0;
+
+    // Justerar upp kryss-sannolikheten från ren Poisson (~16%) mot NHL-snitt (~22–23%)
+    private const double DrawBoost = 1.50;
+
     public HockeyLeagueAverages CalculateLeagueAverages(IEnumerable<HockeyDataMatch> teams)
     {
         var list = teams.Where(t => t.games_played > 0).ToList();
@@ -69,29 +76,44 @@ public class HockeyPoissonService
         double homeExpGoals;
         double awayExpGoals;
 
-        // Multiplikativ 5v5 + Special Teams om MoneyPuck-uppdelningen finns
+        // Multiplikativ 5v5 + Special Teams med krympning mot ligasnittet
         bool useBreakdown = home.HasSituationBreakdown && away.HasSituationBreakdown
                             && league.EsAvg > 0 && league.PpAvg > 0
                             && home.EsAttackPerGame > 0 && away.EsAttackPerGame > 0;
 
         if (useBreakdown)
         {
-            double homeEs = (home.EsAttackPerGame * away.EsDefensePerGame) / league.EsAvg;
-            double awayEs = (away.EsAttackPerGame * home.EsDefensePerGame) / league.EsAvg;
+            double hEsAtk = Shrink(home.EsAttackPerGame, league.EsAvg, home.games_played, EsPriorGames);
+            double aEsDef = Shrink(away.EsDefensePerGame, league.EsAvg, away.games_played, EsPriorGames);
+            double aEsAtk = Shrink(away.EsAttackPerGame, league.EsAvg, away.games_played, EsPriorGames);
+            double hEsDef = Shrink(home.EsDefensePerGame, league.EsAvg, home.games_played, EsPriorGames);
 
-            double homePp = (home.PpAttackPerGame * away.PkDefensePerGame) / league.PpAvg;
-            double awayPp = (away.PpAttackPerGame * home.PkDefensePerGame) / league.PpAvg;
+            double hPpAtk = Shrink(home.PpAttackPerGame, league.PpAvg, home.games_played, PpPriorGames);
+            double aPkDef = Shrink(away.PkDefensePerGame, league.PpAvg, away.games_played, PpPriorGames);
+            double aPpAtk = Shrink(away.PpAttackPerGame, league.PpAvg, away.games_played, PpPriorGames);
+            double hPkDef = Shrink(home.PkDefensePerGame, league.PpAvg, home.games_played, PpPriorGames);
+
+            double homeEs = (hEsAtk * aEsDef) / league.EsAvg;
+            double awayEs = (aEsAtk * hEsDef) / league.EsAvg;
+
+            double homePp = (hPpAtk * aPkDef) / league.PpAvg;
+            double awayPp = (aPpAtk * hPkDef) / league.PpAvg;
 
             homeExpGoals = homeEs + homePp + league.OtherAvg;
             awayExpGoals = awayEs + awayPp + league.OtherAvg;
         }
         else
         {
-            // Fallback till multiplikativ "all"-modell
-            double hAtk = home.AllAttackPerGame > 0 ? home.AllAttackPerGame : home.xGoalsFor / Math.Max(1, home.games_played);
-            double aDef = away.AllDefensePerGame > 0 ? away.AllDefensePerGame : away.xGoalsAgainst / Math.Max(1, away.games_played);
-            double aAtk = away.AllAttackPerGame > 0 ? away.AllAttackPerGame : away.xGoalsFor / Math.Max(1, away.games_played);
-            double hDef = home.AllDefensePerGame > 0 ? home.AllDefensePerGame : home.xGoalsAgainst / Math.Max(1, home.games_played);
+            // Fallback till multiplikativ "all"-modell med krympning
+            double rawHAtk = home.AllAttackPerGame > 0 ? home.AllAttackPerGame : home.xGoalsFor / Math.Max(1, home.games_played);
+            double rawADef = away.AllDefensePerGame > 0 ? away.AllDefensePerGame : away.xGoalsAgainst / Math.Max(1, away.games_played);
+            double rawAAtk = away.AllAttackPerGame > 0 ? away.AllAttackPerGame : away.xGoalsFor / Math.Max(1, away.games_played);
+            double rawHDef = home.AllDefensePerGame > 0 ? home.AllDefensePerGame : home.xGoalsAgainst / Math.Max(1, home.games_played);
+
+            double hAtk = Shrink(rawHAtk, league.AllAvg, home.games_played, EsPriorGames);
+            double aDef = Shrink(rawADef, league.AllAvg, away.games_played, EsPriorGames);
+            double aAtk = Shrink(rawAAtk, league.AllAvg, away.games_played, EsPriorGames);
+            double hDef = Shrink(rawHDef, league.AllAvg, home.games_played, EsPriorGames);
 
             homeExpGoals = (hAtk * aDef) / league.AllAvg;
             awayExpGoals = (aAtk * hDef) / league.AllAvg;
@@ -126,52 +148,62 @@ public class HockeyPoissonService
             ExpectedAwayGoals = awayExpGoals
         };
 
+        double baseTotal = 0;
+        double regTotal = 0;
+
         // Simulera upp till 15 mål per lag
         for (int h = 0; h <= 15; h++)
         {
             for (int a = 0; a <= 15; a++)
             {
-                double prob = Poisson(h, homeExpGoals) * Poisson(a, awayExpGoals);
+                double rawProb = Poisson(h, homeExpGoals) * Poisson(a, awayExpGoals);
+                baseTotal += rawProb;
+
+                // Kryssboost används för 1X2 / Puckline / Moneyline
+                double regProb = (h == a) ? rawProb * DrawBoost : rawProb;
+                regTotal += regProb;
 
                 if (h > a)
                 {
-                    probs.HomeWinReg += prob;
-                    if (h - a >= 2) probs.HomePucklineMinus15 += prob;
+                    probs.HomeWinReg += regProb;
+                    if (h - a >= 2) probs.HomePucklineMinus15 += regProb;
                 }
                 else if (a > h)
                 {
-                    probs.AwayWinReg += prob;
-                    if (a - h >= 2) probs.AwayPucklineMinus15 += prob;
+                    probs.AwayWinReg += regProb;
+                    if (a - h >= 2) probs.AwayPucklineMinus15 += regProb;
                 }
                 else
                 {
-                    probs.DrawReg += prob;
+                    probs.DrawReg += regProb;
                 }
 
-                // Vid kryss efter 60 min tillkommer alltid +1 avgörande mål i OT/SO
+                // Över/Under hålls på okorrigerad fördelning så att 3–3 -> 7 mål inte blåser upp Över 6.5
                 int totalGoalsInclOt = (h == a) ? (h + a + 1) : (h + a);
 
-                if (totalGoalsInclOt > 5.5) probs.Over55 += prob;
-                else probs.Under55 += prob;
+                if (totalGoalsInclOt > 5.5) probs.Over55 += rawProb;
+                else probs.Under55 += rawProb;
 
-                if (totalGoalsInclOt > 6.5) probs.Over65 += prob;
-                else probs.Under65 += prob;
+                if (totalGoalsInclOt > 6.5) probs.Over65 += rawProb;
+                else probs.Under65 += rawProb;
             }
         }
 
-        // Normalisera så att sannolikheterna alltid summerar till exakt 100%
-        double total = probs.HomeWinReg + probs.DrawReg + probs.AwayWinReg;
-        if (total > 0)
+        if (regTotal > 0)
         {
-            probs.HomeWinReg /= total;
-            probs.DrawReg /= total;
-            probs.AwayWinReg /= total;
-            probs.HomePucklineMinus15 /= total;
-            probs.AwayPucklineMinus15 /= total;
-            probs.Over55 /= total;
-            probs.Under55 /= total;
-            probs.Over65 /= total;
-            probs.Under65 /= total;
+            probs.HomeWinReg /= regTotal;
+            probs.DrawReg /= regTotal;
+            probs.AwayWinReg /= regTotal;
+            probs.HomePucklineMinus15 /= regTotal;
+            probs.AwayPucklineMinus15 /= regTotal;
+        }
+
+        if (baseTotal > 0)
+        {
+            probs.Over55 /= baseTotal;
+            probs.Under55 /= baseTotal;
+            probs.Over65 /= baseTotal;
+            probs.Under65 /= baseTotal;
         }
 
         // Lätt styrkeviktad OT/SO-fördelning istället för stel 50/50
@@ -184,12 +216,18 @@ public class HockeyPoissonService
         return probs;
     }
 
-    private double Poisson(int k, double lambda)
+    private static double Shrink(double teamRate, double leagueAvg, int gamesPlayed, double priorGames)
+    {
+        if (gamesPlayed <= 0) return leagueAvg;
+        return (teamRate * gamesPlayed + leagueAvg * priorGames) / (gamesPlayed + priorGames);
+    }
+
+    private static double Poisson(int k, double lambda)
     {
         return (Math.Pow(lambda, k) * Math.Exp(-lambda)) / Factorial(k);
     }
 
-    private double Factorial(int n)
+    private static double Factorial(int n)
     {
         if (n <= 1) return 1.0;
         double result = 1.0;
