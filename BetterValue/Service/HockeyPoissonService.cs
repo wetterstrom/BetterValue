@@ -29,6 +29,9 @@ public class HockeyMatchProbabilities
     public double Under55 { get; set; }
     public double Over65 { get; set; }
     public double Under65 { get; set; }
+    public double Over45 { get; set; }
+    public double Under45 { get; set; }
+    public double Push50 { get; set; } // Sannolikhet för exakt 5 mål (insatsen tillbaka på 5.0-linan)
 }
 
 public class HockeyPoissonService
@@ -63,13 +66,13 @@ public class HockeyPoissonService
     }
 
     public HockeyMatchProbabilities CalculateProbabilities(
-        HockeyDataMatch home,
-        HockeyDataMatch away,
-        HockeyLeagueAverages? league = null,
-        double homeGoalieFactor = 1.0,
-        double awayGoalieFactor = 1.0,
-        bool homeBackToBack = false,
-        bool awayBackToBack = false)
+    HockeyDataMatch home,
+    HockeyDataMatch away,
+    HockeyLeagueAverages? league = null,
+    double homeGoalieFactor = 1.0,
+    double awayGoalieFactor = 1.0,
+    bool homeBackToBack = false,
+    bool awayBackToBack = false)
     {
         league ??= new HockeyLeagueAverages(3.05, 2.10, 0.58, 0.37);
 
@@ -119,7 +122,7 @@ public class HockeyPoissonService
             awayExpGoals = (aAtk * hDef) / league.AllAvg;
         }
 
-        // NHL-hemmafördel (~4%)
+        // Hemmafördel (~4%)
         homeExpGoals *= 1.04;
         awayExpGoals *= 0.96;
 
@@ -178,8 +181,13 @@ public class HockeyPoissonService
                     probs.DrawReg += regProb;
                 }
 
-                // Över/Under hålls på okorrigerad fördelning så att 3–3 -> 7 mål inte blåser upp Över 6.5
+                // Över/Under hålls på okorrigerad fördelning (rawProb) så att boostade kryss inte blåser upp totaler
                 int totalGoalsInclOt = (h == a) ? (h + a + 1) : (h + a);
+
+                if (totalGoalsInclOt > 4.5) probs.Over45 += rawProb;
+                else probs.Under45 += rawProb;
+
+                if (totalGoalsInclOt == 5) probs.Push50 += rawProb;
 
                 if (totalGoalsInclOt > 5.5) probs.Over55 += rawProb;
                 else probs.Under55 += rawProb;
@@ -200,6 +208,9 @@ public class HockeyPoissonService
 
         if (baseTotal > 0)
         {
+            probs.Over45 /= baseTotal;
+            probs.Under45 /= baseTotal;
+            probs.Push50 /= baseTotal;
             probs.Over55 /= baseTotal;
             probs.Under55 /= baseTotal;
             probs.Over65 /= baseTotal;
@@ -214,6 +225,7 @@ public class HockeyPoissonService
         probs.AwayMoneyline = probs.AwayWinReg + (probs.DrawReg * (1.0 - homeOtWinRate));
 
         return probs;
+
     }
 
     private static double Shrink(double teamRate, double leagueAvg, int gamesPlayed, double priorGames)
