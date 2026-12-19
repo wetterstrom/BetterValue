@@ -98,3 +98,45 @@ code {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
 }
+/* Bakgrundsbild över hela ytan – aktiv bara när Home.razor visas */
+html:has(.home-hero-page) {
+    background-color: #08101c;
+}
+
+body:has(.home-hero-page) {
+    min-height: 100vh;
+    background-color: #08101c;
+    background-image: linear-gradient(rgba(8, 16, 28, 0.48), rgba(8, 16, 28, 0.72)), url('../images/sports_bg.jpg');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+}
+
+    /* Gör eventuella vita wrapper-ytor från MainLayout genomskinliga på startsidan */
+    body:has(.home-hero-page) .page,
+    body:has(.home-hero-page) main,
+    body:has(.home-hero-page) article,
+    body:has(.home-hero-page) .content {
+        background: transparent !important;
+    }
+
+/* Vit text bara på rubrik och undertext som ligger direkt mot bilden */
+.home-hero-header h1 {
+    color: #ffffff !important;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+}
+
+.home-hero-header p,
+.home-hero-header .text-muted,
+.home-hero-header .text-secondary {
+    color: rgba(255, 255, 255, 0.90) !important;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.65);
+}
+
+/* Tydligare lyft för korten mot den mörka bakgrunden */
+.home-hero-page .card {
+    background-color: rgba(255, 255, 255, 0.96);
+    border: none;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+}
