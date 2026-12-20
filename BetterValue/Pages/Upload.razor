@@ -26,61 +26,13 @@
 
     @if (isLoading)
     {
-        <div class="fm-loader my-4 p-3 rounded border border-success-subtle shadow-sm" role="status" aria-live="polite">
-            <div class="d-flex justify-content-between align-items-center small text-light-emphasis mb-2 px-1">
-                <span class="fw-bold text-success">● 2D MATCH ENGINE</span>
-                <span>@loadingStatusText</span>
-            </div>
-
-            <svg class="fm-pitch" viewBox="0 0 600 260" aria-hidden="true">
-                <!-- Plan & linjer -->
-                <rect x="0" y="0" width="600" height="260" rx="10" class="pitch-grass" />
-                <rect x="18" y="16" width="564" height="228" fill="none" class="pitch-line" />
-                <line x1="300" y1="16" x2="300" y2="244" class="pitch-line" />
-                <circle cx="300" cy="130" r="38" fill="none" class="pitch-line" />
-                <circle cx="300" cy="130" r="3" class="pitch-dot" />
-
-                <!-- Straffområden & mål -->
-                <rect x="18" y="64" width="76" height="132" fill="none" class="pitch-line" />
-                <rect x="4" y="98" width="14" height="64" fill="none" class="pitch-goal" />
-                <rect x="506" y="64" width="76" height="132" fill="none" class="pitch-line" />
-                <rect x="582" y="98" width="14" height="64" fill="none" class="pitch-goal" />
-
-                <!-- Passningsstreck (FM-stil) -->
-                <polyline points="120,185 215,140 315,165 435,95 545,126"
-                          fill="none"
-                          class="pass-trail"
-                          pathLength="100" />
-                <line x1="215" y1="140" x2="275" y2="78" class="pass-alt" />
-                <line x1="315" y1="165" x2="395" y2="205" class="pass-alt" />
-
-                <!-- Spelarpunkter -->
-                <g class="home-dots">
-                    <circle cx="120" cy="185" r="5" />
-                    <circle cx="215" cy="140" r="5" />
-                    <circle cx="315" cy="165" r="5" />
-                    <circle cx="435" cy="95" r="5" />
-                </g>
-                <g class="away-dots">
-                    <circle cx="275" cy="78" r="5" />
-                    <circle cx="395" cy="205" r="5" />
-                    <circle cx="495" cy="130" r="5" />
-                    <circle cx="535" cy="155" r="5" />
-                </g>
-
-                <!-- Mål-blixt vid högra målet -->
-                <circle cx="585" cy="130" r="10" fill="none" class="goal-flash" />
-
-                <!-- Boll som följer passningskedjan -->
-                <circle r="6" class="fm-ball">
-                    <animateMotion dur="3.2s"
-                                   repeatCount="indefinite"
-                                   path="M 120,185 L 215,140 L 315,165 L 435,95 L 585,130" />
-                </circle>
-            </svg>
-
-            <div class="text-center small text-light mt-2">
-                Bearbetar data och räknar ut xG...
+        <div class="d-flex align-items-center justify-content-center gap-3 my-4 p-3 rounded border border-primary bg-dark text-light shadow-sm"
+             role="status"
+             aria-live="polite">
+            <div class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></div>
+            <div>
+                <div class="fw-bold">Bearbetar data och räknar ut xG...</div>
+                <div class="small text-secondary">@loadingStatusText</div>
             </div>
         </div>
     }
@@ -752,6 +704,7 @@
 </div>
 
 @code {
+
     private string loadingStatusText = "Förbereder filer...";
     private FootballPageState State => AppState.Football;
     private bool isLoading;
