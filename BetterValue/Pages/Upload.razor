@@ -26,7 +26,63 @@
 
     @if (isLoading)
     {
-        <div class="alert alert-info">Bearbetar data och räknar ut xG...</div>
+        <div class="fm-loader my-4 p-3 rounded border border-success-subtle shadow-sm" role="status" aria-live="polite">
+            <div class="d-flex justify-content-between align-items-center small text-light-emphasis mb-2 px-1">
+                <span class="fw-bold text-success">● 2D MATCH ENGINE</span>
+                <span>@loadingStatusText</span>
+            </div>
+
+            <svg class="fm-pitch" viewBox="0 0 600 260" aria-hidden="true">
+                <!-- Plan & linjer -->
+                <rect x="0" y="0" width="600" height="260" rx="10" class="pitch-grass" />
+                <rect x="18" y="16" width="564" height="228" fill="none" class="pitch-line" />
+                <line x1="300" y1="16" x2="300" y2="244" class="pitch-line" />
+                <circle cx="300" cy="130" r="38" fill="none" class="pitch-line" />
+                <circle cx="300" cy="130" r="3" class="pitch-dot" />
+
+                <!-- Straffområden & mål -->
+                <rect x="18" y="64" width="76" height="132" fill="none" class="pitch-line" />
+                <rect x="4" y="98" width="14" height="64" fill="none" class="pitch-goal" />
+                <rect x="506" y="64" width="76" height="132" fill="none" class="pitch-line" />
+                <rect x="582" y="98" width="14" height="64" fill="none" class="pitch-goal" />
+
+                <!-- Passningsstreck (FM-stil) -->
+                <polyline points="120,185 215,140 315,165 435,95 545,126"
+                          fill="none"
+                          class="pass-trail"
+                          pathLength="100" />
+                <line x1="215" y1="140" x2="275" y2="78" class="pass-alt" />
+                <line x1="315" y1="165" x2="395" y2="205" class="pass-alt" />
+
+                <!-- Spelarpunkter -->
+                <g class="home-dots">
+                    <circle cx="120" cy="185" r="5" />
+                    <circle cx="215" cy="140" r="5" />
+                    <circle cx="315" cy="165" r="5" />
+                    <circle cx="435" cy="95" r="5" />
+                </g>
+                <g class="away-dots">
+                    <circle cx="275" cy="78" r="5" />
+                    <circle cx="395" cy="205" r="5" />
+                    <circle cx="495" cy="130" r="5" />
+                    <circle cx="535" cy="155" r="5" />
+                </g>
+
+                <!-- Mål-blixt vid högra målet -->
+                <circle cx="585" cy="130" r="10" fill="none" class="goal-flash" />
+
+                <!-- Boll som följer passningskedjan -->
+                <circle r="6" class="fm-ball">
+                    <animateMotion dur="3.2s"
+                                   repeatCount="indefinite"
+                                   path="M 120,185 L 215,140 L 315,165 L 435,95 L 585,130" />
+                </circle>
+            </svg>
+
+            <div class="text-center small text-light mt-2">
+                Bearbetar data och räknar ut xG...
+            </div>
+        </div>
     }
     @if (!string.IsNullOrEmpty(State.ErrorMessage))
     {
@@ -52,7 +108,7 @@
                     <div class="badge bg-primary fs-6">
                         @State.Matches.Count matcher inlästa
                     </div>
-                    <button class="btn btn-sm btn-outline-danger" @onclick="ClearSavedState">Rensa data</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" @onclick="ClearSavedState">Rensa data</button>
                 </div>
             </div>
         }
@@ -60,25 +116,29 @@
         <!-- FLIKMENY FÖR ATT BYTA VY -->
         <ul class="nav nav-pills mb-4">
             <li class="nav-item">
-                <button class="nav-link @(State.ActiveTab == "overview" ? "active fw-bold shadow-sm" : "")"
+                <button type="button"
+                        class="nav-link @(State.ActiveTab == "overview" ? "active fw-bold shadow-sm" : "")"
                         @onclick="@(() => State.ActiveTab = "overview")">
                     📊 1X2 &amp; Historik
                 </button>
             </li>
             <li class="nav-item ms-2">
-                <button class="nav-link @(State.ActiveTab == "overunder" ? "active fw-bold shadow-sm" : "")"
+                <button type="button"
+                        class="nav-link @(State.ActiveTab == "overunder" ? "active fw-bold shadow-sm" : "")"
                         @onclick="@(() => State.ActiveTab = "overunder")">
                     ⚽ Över/Under &amp; BLGM
                 </button>
             </li>
             <li class="nav-item ms-2">
-                <button class="nav-link @(State.ActiveTab == "corners" ? "active fw-bold shadow-sm" : "")"
+                <button type="button"
+                        class="nav-link @(State.ActiveTab == "corners" ? "active fw-bold shadow-sm" : "")"
                         @onclick="@(() => State.ActiveTab = "corners")">
                     🚩 Hörnor
                 </button>
             </li>
             <li class="nav-item ms-2">
-                <button class="nav-link @(State.ActiveTab == "scanner" ? "active fw-bold shadow-sm" : "")"
+                <button type="button"
+                        class="nav-link @(State.ActiveTab == "scanner" ? "active fw-bold shadow-sm" : "")"
                         @onclick="@(() => State.ActiveTab = "scanner")">
                     🔍 Kupong-skanner
                 </button>
@@ -172,7 +232,7 @@
                     </div>
                 </div>
                 <div class="col-md-1">
-                    <button class="btn btn-sm btn-primary w-100 fw-bold" @onclick="CalculateMatch">Kör</button>
+                    <button type="button" class="btn btn-sm btn-primary w-100 fw-bold" @onclick="CalculateMatch">Kör</button>
                 </div>
             </div>
 
@@ -282,7 +342,7 @@
                         </div>
                     </div>
                     <div class="col-md-2">
-                        <button class="btn btn-primary w-100 fw-bold" @onclick="CalculateMatch">Kör</button>
+                        <button type="button" class="btn btn-primary w-100 fw-bold" @onclick="CalculateMatch">Kör</button>
                     </div>
                 </div>
             </div>
@@ -459,7 +519,7 @@
                         </div>
                     </div>
                     <div class="col-md-6">
-                        <button class="btn btn-primary w-100 fw-bold" @onclick="CalculateCorners">Beräkna hörnor</button>
+                        <button type="button" class="btn btn-primary w-100 fw-bold" @onclick="CalculateCorners">Beräkna hörnor</button>
                     </div>
                 </div>
             </div>
@@ -526,119 +586,164 @@
         @if (State.ActiveTab == "scanner")
         {
             <div class="card border-0 shadow-sm mb-4">
-                <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0">Skapa din matchlista för att hitta värde (1X2)</h5>
-                    <button class="btn btn-sm btn-light fw-bold text-success" @onclick="AddScannerRow">+ Lägg till match</button>
+                <div class="card-header bg-success text-white d-flex justify-content-between align-items-center p-0">
+                    <button type="button"
+                            class="btn btn-success text-start d-flex justify-content-between align-items-center px-3 py-2 fw-bold flex-grow-1 border-0"
+                            aria-expanded="@isScannerListOpen"
+                            @onclick="ToggleScannerList">
+                        <span>
+                            @(isScannerListOpen ? "▼" : "▶") Skapa din matchlista för att hitta värde (1X2)
+                            <span class="badge bg-light text-success ms-2">@State.ScannerRows.Count matcher</span>
+                        </span>
+                    </button>
+                    <button type="button"
+                            class="btn btn-sm btn-light fw-bold text-success me-2"
+                            @onclick="AddScannerRow">
+                        + Lägg till match
+                    </button>
                 </div>
-                <div class="card-body bg-light">
-                    @foreach (var row in State.ScannerRows)
-                    {
-                        var rowTeams = State.TeamsByLeague.TryGetValue(row.League, out var list) ? list : new List<Team>();
 
-                        <div class="row g-2 align-items-center mb-2">
-                            <div class="col-md-2">
-                                <select class="form-select form-select-sm fw-bold" value="@row.League" @onchange="(e) => OnScannerLeagueChanged(row, e)">
-                                    <option value="">-- Liga --</option>
-                                    @foreach (var league in State.AvailableLeagues)
-                                    {
-                                        <option value="@league">@league</option>
-                                    }
-                                </select>
-                            </div>
-                            <div class="col-md-2">
-                                <select class="form-select form-select-sm" @bind="row.HomeTeam">
-                                    <option value="">-- Hemmalag --</option>
-                                    @foreach (var t in rowTeams.OrderBy(t => t.Name))
-                                    {
-                                        <option value="@t.Name">@t.Name</option>
-                                    }
-                                </select>
-                            </div>
-                            <div class="col-md-2">
-                                <select class="form-select form-select-sm" @bind="row.AwayTeam">
-                                    <option value="">-- Bortalag --</option>
-                                    @foreach (var t in rowTeams.OrderBy(t => t.Name))
-                                    {
-                                        <option value="@t.Name">@t.Name</option>
-                                    }
-                                </select>
-                            </div>
-                            <div class="col-md-4">
-                                <div class="input-group input-group-sm">
-                                    <span class="input-group-text">1</span><input type="number" step="0.01" class="form-control" @bind="row.Odds1" />
-                                    <span class="input-group-text">X</span><input type="number" step="0.01" class="form-control" @bind="row.OddsX" />
-                                    <span class="input-group-text">2</span><input type="number" step="0.01" class="form-control" @bind="row.Odds2" />
+                @if (isScannerListOpen)
+                {
+                    <div class="card-body bg-light">
+                        @foreach (var row in State.ScannerRows)
+                        {
+                            var rowTeams = State.TeamsByLeague.TryGetValue(row.League, out var list) ? list : new List<Team>();
+
+                            <div class="row g-2 align-items-center mb-2">
+                                <div class="col-md-2">
+                                    <select class="form-select form-select-sm fw-bold" value="@row.League" @onchange="(e) => OnScannerLeagueChanged(row, e)">
+                                        <option value="">-- Liga --</option>
+                                        @foreach (var league in State.AvailableLeagues)
+                                        {
+                                            <option value="@league">@league</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <select class="form-select form-select-sm" @bind="row.HomeTeam">
+                                        <option value="">-- Hemmalag --</option>
+                                        @foreach (var t in rowTeams.OrderBy(t => t.Name))
+                                        {
+                                            <option value="@t.Name">@t.Name</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <select class="form-select form-select-sm" @bind="row.AwayTeam">
+                                        <option value="">-- Bortalag --</option>
+                                        @foreach (var t in rowTeams.OrderBy(t => t.Name))
+                                        {
+                                            <option value="@t.Name">@t.Name</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text">1</span><input type="number" step="0.01" class="form-control" @bind="row.Odds1" />
+                                        <span class="input-group-text">X</span><input type="number" step="0.01" class="form-control" @bind="row.OddsX" />
+                                        <span class="input-group-text">2</span><input type="number" step="0.01" class="form-control" @bind="row.Odds2" />
+                                    </div>
+                                </div>
+                                <div class="col-md-2 text-end">
+                                    <button type="button" class="btn btn-sm btn-outline-danger w-100" @onclick="() => RemoveScannerRow(row)">Ta bort</button>
                                 </div>
                             </div>
-                            <div class="col-md-2 text-end">
-                                <button class="btn btn-sm btn-outline-danger w-100" @onclick="() => RemoveScannerRow(row)">Ta bort</button>
-                            </div>
-                        </div>
-                    }
+                        }
 
-                    <div class="text-center mt-4">
-                        <button class="btn btn-success btn-lg fw-bold px-5 shadow" @onclick="RunScanner">🔍 Skanna efter Spelvärde!</button>
+                        <div class="text-center mt-4">
+                            <button type="button" class="btn btn-success btn-lg fw-bold px-5 shadow" @onclick="RunScanner">🔍 Skanna efter Spelvärde!</button>
+                        </div>
                     </div>
-                </div>
+                }
             </div>
 
             @if (State.ScannedResults.Any())
             {
-                <h4 class="mb-3 fw-bold">✅ Hittade Värdespel (+EV)</h4>
-
-                @foreach (var dayGroup in State.ScannedResults
-                    .GroupBy(r => r.MatchDate?.Date)
-                    .OrderBy(g => g.Key ?? DateTime.MaxValue))
-                {
-                    var dayKey = dayGroup.Key;
-                    bool isOpen = State.ExpandedDays.Contains(dayKey);
-
-                    <div class="card mb-2 shadow-sm">
+                <section class="results-section mt-4" aria-label="Hittade värdespel">
+                    <header class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
                         <button type="button"
-                                class="btn btn-light text-start d-flex justify-content-between align-items-center p-3 fw-bold text-primary border-0 w-100"
-                                @onclick="() => ToggleDay(dayKey)">
-                            <span>
-                                @(isOpen ? "▼" : "▶") 📅 @FormatMatchDay(dayKey)
-                            </span>
-                            <span class="badge bg-secondary">@dayGroup.Count() spel</span>
+                                class="btn btn-link text-decoration-none p-0 fw-bold text-white fs-4 d-flex align-items-center gap-2"
+                                aria-expanded="@isScannedResultsOpen"
+                                @onclick="ToggleScannedResults">
+                            <span aria-hidden="true">@(isScannedResultsOpen ? "▼" : "▶")</span>
+                            <span>✅ Hittade Värdespel (+EV)</span>
+                            <span class="badge bg-success fs-6">@State.ScannedResults.Count spel</span>
                         </button>
 
-                        @if (isOpen)
+                        @if (isScannedResultsOpen)
                         {
-                            <div class="card-body p-0">
-                                <div class="premium-table-container mb-0">
-                                    <table class="table table-hover premium-table mb-0 align-middle">
-                                        <thead class="bg-success text-white">
-                                            <tr>
-                                                <th>Match</th>
-                                                <th>Speltips</th>
-                                                <th>Din Chans</th>
-                                                <th>Odds</th>
-                                                <th>Edge (+EV)</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @foreach (var res in dayGroup.OrderByDescending(r => r.BestEV))
-                                            {
-                                                <tr>
-                                                    <td class="fw-bold">@res.HomeTeam - @res.AwayTeam</td>
-                                                    <td><span class="badge bg-primary fs-6">@res.BestPick</span></td>
-                                                    <td>@((res.BestProb * 100).ToString("F1"))%</td>
-                                                    <td>@res.BestOdds.ToString("F2")</td>
-                                                    <td><span class="badge bg-success fs-6">+@((res.BestEV * 100).ToString("0.0"))%</span></td>
-                                                </tr>
-                                            }
-                                        </tbody>
-                                    </table>
-                                </div>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-sm btn-outline-light" @onclick="ExpandAllDays">Fäll ut alla</button>
+                                <button type="button" class="btn btn-sm btn-outline-light" @onclick="CollapseAllDays">Fäll ihop alla</button>
                             </div>
                         }
-                    </div>
-                }
+                    </header>
+
+                    @if (isScannedResultsOpen)
+                    {
+                        <div class="d-flex flex-column gap-2">
+                            @foreach (var dayGroup in GetResultsByDay())
+                            {
+                                var dayKey = dayGroup.Key;
+                                bool isOpen = State.ExpandedDays.Contains(dayKey);
+                                var orderedPicks = dayGroup.OrderByDescending(r => r.BestEV).ToList();
+
+                                <article class="card shadow-sm overflow-hidden">
+                                    <button type="button"
+                                            class="btn btn-light text-start d-flex justify-content-between align-items-center p-3 fw-bold text-primary border-0 w-100 rounded-0"
+                                            aria-expanded="@isOpen"
+                                            @onclick="() => ToggleDay(dayKey)">
+                                        <span>
+                                            <span aria-hidden="true">@(isOpen ? "▼" : "▶")</span>
+                                            📅 @FormatMatchDay(dayKey)
+                                        </span>
+                                        <span class="badge bg-secondary">@orderedPicks.Count spel</span>
+                                    </button>
+
+                                    @if (isOpen)
+                                    {
+                                        <div class="card-body p-0">
+                                            <div class="premium-table-container mb-0">
+                                                <table class="table table-hover premium-table mb-0 align-middle">
+                                                    <thead class="bg-success text-white">
+                                                        <tr>
+                                                            <th scope="col">Match</th>
+                                                            <th scope="col">Speltips</th>
+                                                            <th scope="col">Din Chans</th>
+                                                            <th scope="col">Odds</th>
+                                                            <th scope="col">Edge (+EV)</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        @foreach (var res in orderedPicks)
+                                                        {
+                                                            <tr>
+                                                                <td class="fw-bold">@res.HomeTeam - @res.AwayTeam</td>
+                                                                <td><span class="badge bg-primary fs-6">@res.BestPick</span></td>
+                                                                <td>@((res.BestProb * 100).ToString("F1"))%</td>
+                                                                <td>@res.BestOdds.ToString("F2")</td>
+                                                                <td>
+                                                                    <span class="badge bg-success fs-6">
+                                                                        +@((res.BestEV * 100).ToString("F1"))%
+                                                                    </span>
+                                                                </td>
+                                                            </tr>
+                                                        }
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    }
+                                </article>
+                            }
+                        </div>
+                    }
+                </section>
             }
             else if (State.HasRunScanner)
             {
-                <div class="alert alert-warning text-center">
+                <div class="alert alert-warning text-center mt-4" role="status">
                     Motorn hittade tyvärr inget spelvärde över 0% på de inmatade matcherna och oddsen.
                 </div>
             }
@@ -647,9 +752,12 @@
 </div>
 
 @code {
+    private string loadingStatusText = "Förbereder filer...";
     private FootballPageState State => AppState.Football;
     private bool isLoading;
     private bool cornerCalcDone;
+    private bool isScannerListOpen = true;
+    private bool isScannedResultsOpen = true;
 
     protected override void OnInitialized()
     {
@@ -659,10 +767,17 @@
         }
     }
 
+    private IEnumerable<IGrouping<DateTime?, FootballScannerResult>> GetResultsByDay() =>
+        State.ScannedResults
+            .GroupBy(r => r.MatchDate?.Date)
+            .OrderBy(g => g.Key ?? DateTime.MaxValue);
+
     private void ClearSavedState()
     {
         State.Clear();
         cornerCalcDone = false;
+        isScannerListOpen = true;
+        isScannedResultsOpen = true;
         for (int i = 0; i < 3; i++) AddScannerRow();
     }
 
@@ -791,6 +906,18 @@
         }
     }
 
+    private void ToggleScannerList() => isScannerListOpen = !isScannerListOpen;
+    private void ToggleScannedResults() => isScannedResultsOpen = !isScannedResultsOpen;
+
+    private void ExpandAllDays()
+    {
+        State.ExpandedDays.Clear();
+        foreach (var day in State.ScannedResults.Select(r => r.MatchDate?.Date).Distinct())
+            State.ExpandedDays.Add(day);
+    }
+
+    private void CollapseAllDays() => State.ExpandedDays.Clear();
+
     private void OnLeagueChanged(ChangeEventArgs e)
     {
         State.SelectedLeague = e.Value?.ToString() ?? "";
@@ -916,7 +1043,14 @@
                 }
             }
         }
+
+        if (State.ScannedResults.Any())
+        {
+            isScannerListOpen = false;
+            isScannedResultsOpen = true;
+        }
     }
+
     private void UpdateCornerExpectations()
     {
         if (string.IsNullOrWhiteSpace(State.SelectedHomeTeam) ||
@@ -939,9 +1073,9 @@
         if (homeMatches.Any() && awayMatches.Any() && leagueHomeAvg > 0 && leagueAwayAvg > 0)
         {
             double homeFor = homeMatches.Average(m => m.HomeCorners!.Value);
-            double awayAgainst = awayMatches.Average(m => m.HomeCorners!.Value); // hörnor mot bortalaget på bortaplan
+            double awayAgainst = awayMatches.Average(m => m.HomeCorners!.Value);
             double awayFor = awayMatches.Average(m => m.AwayCorners!.Value);
-            double homeAgainst = homeMatches.Average(m => m.AwayCorners!.Value); // hörnor mot hemmalaget på hemmaplan
+            double homeAgainst = homeMatches.Average(m => m.AwayCorners!.Value);
 
             State.CornerHomeExp = Math.Round((homeFor * awayAgainst) / leagueHomeAvg, 1);
             State.CornerAwayExp = Math.Round((awayFor * homeAgainst) / leagueAwayAvg, 1);

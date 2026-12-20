@@ -374,3 +374,121 @@ body:not(:has(.home-hero-page)) {
             background-color: #dc3545;
             border-color: #dc3545;
         }
+
+.fm-loader {
+    background: #0b131e;
+}
+
+.fm-pitch {
+    display: block;
+    width: 100%;
+    max-width: 760px;
+    height: auto;
+    margin: 0 auto;
+    border-radius: 10px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.pitch-grass {
+    fill: #133b2a;
+}
+
+.pitch-line {
+    stroke: rgba(255, 255, 255, 0.35);
+    stroke-width: 2;
+}
+
+.pitch-dot {
+    fill: rgba(255, 255, 255, 0.55);
+}
+
+.pitch-goal {
+    stroke: #f8f9fa;
+    stroke-width: 2.5;
+}
+
+.home-dots {
+    fill: #38bdf8;
+}
+
+.away-dots {
+    fill: #f97316;
+}
+
+.pass-trail {
+    stroke: #fde047;
+    stroke-width: 2.5;
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    animation: draw-pass 3.2s ease-in-out infinite;
+}
+
+.pass-alt {
+    stroke: rgba(253, 224, 71, 0.32);
+    stroke-width: 1.5;
+    stroke-dasharray: 5 5;
+}
+
+.fm-ball {
+    fill: #ffffff;
+    stroke: #0f172a;
+    stroke-width: 2;
+}
+
+.goal-flash {
+    stroke: #22c55e;
+    stroke-width: 3;
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: goal-pulse 3.2s ease-out infinite;
+}
+
+@keyframes draw-pass {
+    0% {
+        stroke-dashoffset: 100;
+        opacity: 0.35;
+    }
+
+    75% {
+        stroke-dashoffset: 0;
+        opacity: 1;
+    }
+
+    100% {
+        stroke-dashoffset: 0;
+        opacity: 0.15;
+    }
+}
+
+@keyframes goal-pulse {
+    0%, 74% {
+        opacity: 0;
+        transform: scale(0.5);
+    }
+
+    82% {
+        opacity: 1;
+        transform: scale(2.2);
+    }
+
+    100% {
+        opacity: 0;
+        transform: scale(3.2);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pass-trail,
+    .goal-flash {
+        animation: none;
+        stroke-dashoffset: 0;
+        opacity: 0.7;
+    }
+
+    .fm-ball animateMotion {
+        display: none;
+    }
+}
