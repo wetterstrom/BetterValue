@@ -81,6 +81,15 @@ public class FootballPageState
     public double OddsO35 { get; set; } = 3.20;
     public double OddsU35 { get; set; } = 1.30;
 
+    public double OddsBttsYes { get; set; }
+    public double OddsBttsNo { get; set; }
+
+    public double CornerHomeExp { get; set; } = 5.2;
+    public double CornerAwayExp { get; set; } = 4.6;
+    public double CornerLine { get; set; } = 9.5;
+    public double OddsCornersOver { get; set; }
+    public double OddsCornersUnder { get; set; }
+
     public List<FootballScannerRow> ScannerRows { get; set; } = new();
     public List<FootballScannerResult> ScannedResults { get; set; } = new();
     public HashSet<DateTime?> ExpandedDays { get; set; } = new();
@@ -107,6 +116,13 @@ public class FootballPageState
         OddsU25 = 1.85;
         OddsO35 = 3.20;
         OddsU35 = 1.30;
+        OddsBttsYes = 0;
+        OddsBttsNo = 0;
+        CornerHomeExp = 5.2;
+        CornerAwayExp = 4.6;
+        CornerLine = 9.5;
+        OddsCornersOver = 0;
+        OddsCornersUnder = 0;
         ScannerRows.Clear();
         ScannedResults.Clear();
         ExpandedDays.Clear();
@@ -157,9 +173,20 @@ public class FootballScannerRow
     public double Odds2 { get; set; } = 3.50;
     public double OddsOver25 { get; set; } = 0;
     public double OddsUnder25 { get; set; } = 0;
+
+    // BLGM (Båda lagen gör mål / BTTS)
+    public double OddsBttsYes { get; set; } = 0;
+    public double OddsBttsNo { get; set; } = 0;
+
+    // Hörnor (Över/Under)
+    public double CornerLine { get; set; } = 9.5;
+    public double ExpectedHomeCorners { get; set; } = 0; // Valfritt om du har egen modell
+    public double ExpectedAwayCorners { get; set; } = 0; // Valfritt om du har egen modell
+    public double OddsCornersOver { get; set; } = 0;
+    public double OddsCornersUnder { get; set; } = 0;
+
     public DateTime? MatchDate { get; set; }
 }
-
 public record FootballScannerResult(
     string HomeTeam,
     string AwayTeam,

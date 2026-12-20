@@ -58,7 +58,18 @@ public class ExcelParserService : IExcelParserService
                     }
 
                     // Hanterar både punkt och komma för decimaler i odds
-                    double? GetDouble(string col) => table.Columns.Contains(col) && double.TryParse(row[col]?.ToString()?.Replace(",", "."), out double val) ? val : null;
+                    double? GetDouble(string col)
+                    {
+                        if (!table.Columns.Contains(col) || row[col] == null || row[col] == DBNull.Value)
+                            return null;
+
+                        var raw = row[col].ToString()?.Trim().Replace(",", ".");
+                        return double.TryParse(raw, NumberStyles.Any, CultureInfo.InvariantCulture, out double val)
+                            ? val
+                            : null;
+                    }
+
+
 
                     var homeTeam = GetString("HomeTeam");
                     var awayTeam = GetString("AwayTeam");
@@ -81,7 +92,9 @@ public class ExcelParserService : IExcelParserService
                         OddsDraw: GetDouble("B365D"),
                         OddsAway: GetDouble("B365A"),
                         HomeShotsOnTarget: GetNullableInt("HST"),
-                        AwayShotsOnTarget: GetNullableInt("AST")
+                        AwayShotsOnTarget: GetNullableInt("AST"),
+                        HomeCorners: GetNullableInt("HC"),
+                        AwayCorners: GetNullableInt("AC")
                     ));
                 }
                 catch

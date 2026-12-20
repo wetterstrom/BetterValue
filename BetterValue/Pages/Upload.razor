@@ -62,13 +62,19 @@
             <li class="nav-item">
                 <button class="nav-link @(State.ActiveTab == "overview" ? "active fw-bold shadow-sm" : "")"
                         @onclick="@(() => State.ActiveTab = "overview")">
-                    📊 1X2 & Historik
+                    📊 1X2 &amp; Historik
                 </button>
             </li>
             <li class="nav-item ms-2">
                 <button class="nav-link @(State.ActiveTab == "overunder" ? "active fw-bold shadow-sm" : "")"
                         @onclick="@(() => State.ActiveTab = "overunder")">
-                    ⚽ Över/Under 2,5 & 3,5
+                    ⚽ Över/Under &amp; BLGM
+                </button>
+            </li>
+            <li class="nav-item ms-2">
+                <button class="nav-link @(State.ActiveTab == "corners" ? "active fw-bold shadow-sm" : "")"
+                        @onclick="@(() => State.ActiveTab = "corners")">
+                    🚩 Hörnor
                 </button>
             </li>
             <li class="nav-item ms-2">
@@ -221,13 +227,11 @@
             }
         }
 
-        <!-- FLIK 2: ÖVER/UNDER KALKYLATOR -->
+        <!-- FLIK 2: ÖVER/UNDER & BLGM -->
         @if (State.ActiveTab == "overunder")
         {
-            <h5 class="mb-3">Manuell Match-Kalkylator (Över/Under)</h5>
+            <h5 class="mb-3">Manuell Match-Kalkylator (Över/Under &amp; BLGM)</h5>
             <div class="bg-light p-4 rounded shadow-sm border mb-4">
-
-                <!-- Rad 1: Lag -->
                 <div class="row g-3 mb-3">
                     <div class="col-md-6">
                         <label class="form-label fw-bold small text-muted">Hemmalag</label>
@@ -251,9 +255,8 @@
                     </div>
                 </div>
 
-                <!-- Rad 2: Odds och knapp -->
                 <div class="row g-3 align-items-end">
-                    <div class="col-md-5">
+                    <div class="col-md-4">
                         <label class="form-label fw-bold small text-muted">Odds (2,5 mål)</label>
                         <div class="input-group">
                             <span class="input-group-text fw-bold">Ö</span>
@@ -262,13 +265,20 @@
                             <input type="number" step="0.01" class="form-control text-center" @bind="State.OddsU25" />
                         </div>
                     </div>
-                    <div class="col-md-5">
+                    <div class="col-md-4">
                         <label class="form-label fw-bold small text-muted">Odds (3,5 mål)</label>
                         <div class="input-group">
                             <span class="input-group-text fw-bold">Ö</span>
                             <input type="number" step="0.01" class="form-control text-center" @bind="State.OddsO35" />
                             <span class="input-group-text fw-bold">U</span>
                             <input type="number" step="0.01" class="form-control text-center" @bind="State.OddsU35" />
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-bold small text-muted">BLGM (Ja/Nej)</label>
+                        <div class="input-group">
+                            <input type="number" step="0.01" class="form-control text-center" placeholder="Ja" @bind="State.OddsBttsYes" />
+                            <input type="number" step="0.01" class="form-control text-center" placeholder="Nej" @bind="State.OddsBttsNo" />
                         </div>
                     </div>
                     <div class="col-md-2">
@@ -279,14 +289,24 @@
 
             @if (State.CalcResult != null)
             {
-                <div class="row text-center mt-3">
-                    <h6 class="mb-3">Simulerat xG: <span class="text-primary">@State.CalcResult.ExpectedHomeGoals.ToString("0.00")</span> - <span class="text-primary">@State.CalcResult.ExpectedAwayGoals.ToString("0.00")</span> (Totalt: @((State.CalcResult.ExpectedHomeGoals + State.CalcResult.ExpectedAwayGoals).ToString("0.00")))</h6>
+                double pHomeZero = Math.Exp(-State.CalcResult.ExpectedHomeGoals);
+                double pAwayZero = Math.Exp(-State.CalcResult.ExpectedAwayGoals);
+                double probBttsYes = (1.0 - pHomeZero) * (1.0 - pAwayZero);
+                double probBttsNo = 1.0 - probBttsYes;
 
-                    <!-- Linje 2.5 -->
+                <div class="row text-center mt-3 g-3">
+                    <h6 class="mb-2">
+                        Simulerat xG:
+                        <span class="text-primary">@State.CalcResult.ExpectedHomeGoals.ToString("0.00")</span> -
+                        <span class="text-primary">@State.CalcResult.ExpectedAwayGoals.ToString("0.00")</span>
+                        (Totalt: @((State.CalcResult.ExpectedHomeGoals + State.CalcResult.ExpectedAwayGoals).ToString("0.00")))
+                    </h6>
+
                     <div class="col-md-3">
-                        <div class="card border-0 shadow-sm">
+                        <div class="card border-0 shadow-sm h-100">
                             <div class="card-body">
-                                <h6 class="text-muted">Över 2,5 mål</h6><h4 class="fw-bold">@((State.CalcResult.Over25 * 100).ToString("0.0")) %</h4>
+                                <h6 class="text-muted">Över 2,5 mål</h6>
+                                <h4 class="fw-bold">@((State.CalcResult.Over25 * 100).ToString("0.0")) %</h4>
                                 @{
                                     double evO25 = (State.CalcResult.Over25 * State.OddsO25) - 1;
                                 }
@@ -298,9 +318,10 @@
                         </div>
                     </div>
                     <div class="col-md-3">
-                        <div class="card border-0 shadow-sm">
+                        <div class="card border-0 shadow-sm h-100">
                             <div class="card-body">
-                                <h6 class="text-muted">Under 2,5 mål</h6><h4 class="fw-bold">@((State.CalcResult.Under25 * 100).ToString("0.0")) %</h4>
+                                <h6 class="text-muted">Under 2,5 mål</h6>
+                                <h4 class="fw-bold">@((State.CalcResult.Under25 * 100).ToString("0.0")) %</h4>
                                 @{
                                     double evU25 = (State.CalcResult.Under25 * State.OddsU25) - 1;
                                 }
@@ -311,12 +332,11 @@
                             </div>
                         </div>
                     </div>
-
-                    <!-- Linje 3.5 -->
                     <div class="col-md-3">
-                        <div class="card border-0 shadow-sm">
+                        <div class="card border-0 shadow-sm h-100">
                             <div class="card-body">
-                                <h6 class="text-muted">Över 3,5 mål</h6><h4 class="fw-bold">@((State.CalcResult.Over35 * 100).ToString("0.0")) %</h4>
+                                <h6 class="text-muted">Över 3,5 mål</h6>
+                                <h4 class="fw-bold">@((State.CalcResult.Over35 * 100).ToString("0.0")) %</h4>
                                 @{
                                     double evO35 = (State.CalcResult.Over35 * State.OddsO35) - 1;
                                 }
@@ -328,9 +348,10 @@
                         </div>
                     </div>
                     <div class="col-md-3">
-                        <div class="card border-0 shadow-sm">
+                        <div class="card border-0 shadow-sm h-100">
                             <div class="card-body">
-                                <h6 class="text-muted">Under 3,5 mål</h6><h4 class="fw-bold">@((State.CalcResult.Under35 * 100).ToString("0.0")) %</h4>
+                                <h6 class="text-muted">Under 3,5 mål</h6>
+                                <h4 class="fw-bold">@((State.CalcResult.Under35 * 100).ToString("0.0")) %</h4>
                                 @{
                                     double evU35 = (State.CalcResult.Under35 * State.OddsU35) - 1;
                                 }
@@ -341,11 +362,167 @@
                             </div>
                         </div>
                     </div>
+
+                    <div class="col-md-6">
+                        <div class="card border-0 shadow-sm h-100">
+                            <div class="card-body">
+                                <h6 class="text-muted">BLGM — Ja (Båda lag gör mål)</h6>
+                                <h4 class="fw-bold">@((probBttsYes * 100).ToString("0.0")) %</h4>
+                                <small class="text-muted d-block mb-2">
+                                    Fair odds: @(probBttsYes > 0.001 ? (1.0 / probBttsYes).ToString("0.00") : "-")
+                                </small>
+                                @if (State.OddsBttsYes > 1.0)
+                                {
+                                    double evBttsYes = (probBttsYes * State.OddsBttsYes) - 1;
+                                    if (evBttsYes > 0)
+                                    {
+                                        <div class="badge bg-success w-100 fs-6">+@((evBttsYes * 100).ToString("0.0")) % EV</div>
+                                    }
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="card border-0 shadow-sm h-100">
+                            <div class="card-body">
+                                <h6 class="text-muted">BLGM — Nej</h6>
+                                <h4 class="fw-bold">@((probBttsNo * 100).ToString("0.0")) %</h4>
+                                <small class="text-muted d-block mb-2">
+                                    Fair odds: @(probBttsNo > 0.001 ? (1.0 / probBttsNo).ToString("0.00") : "-")
+                                </small>
+                                @if (State.OddsBttsNo > 1.0)
+                                {
+                                    double evBttsNo = (probBttsNo * State.OddsBttsNo) - 1;
+                                    if (evBttsNo > 0)
+                                    {
+                                        <div class="badge bg-success w-100 fs-6">+@((evBttsNo * 100).ToString("0.0")) % EV</div>
+                                    }
+                                }
+                            </div>
+                        </div>
+                    </div>
                 </div>
             }
         }
 
-        <!-- FLIK 3: AUTOMATISK SKANNER -->
+        <!-- FLIK 3: HÖRNOR (ÖVER/UNDER) -->
+        @if (State.ActiveTab == "corners")
+        {
+            <h5 class="mb-3">Hörn-Kalkylator (Över/Under)</h5>
+            <div class="bg-light p-4 rounded shadow-sm border mb-4">
+                <div class="small text-muted mb-2">
+                    Matcher med hörndata i vald liga: <strong>@State.Matches.Count(m => m.HomeCorners.HasValue && m.AwayCorners.HasValue)</strong> / @State.Matches.Count
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold small text-muted">Hemmalag</label>
+                        <select class="form-select" value="@State.SelectedHomeTeam" @onchange="OnCornerHomeTeamChanged">
+                            <option value="">-- Välj --</option>
+                            @foreach (var t in State.Teams.OrderBy(t => t.Name))
+                            {
+                                <option value="@t.Name">@t.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold small text-muted">Bortalag</label>
+                        <select class="form-select" value="@State.SelectedAwayTeam" @onchange="OnCornerAwayTeamChanged">
+                            <option value="">-- Välj --</option>
+                            @foreach (var t in State.Teams.OrderBy(t => t.Name))
+                            {
+                                <option value="@t.Name">@t.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold small text-muted">Förväntade hörnor (xH / xB)</label>
+                        <div class="input-group">
+                            <input type="number" step="0.1" class="form-control text-center" @bind="State.CornerHomeExp" />
+                            <input type="number" step="0.1" class="form-control text-center" @bind="State.CornerAwayExp" />
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold small text-muted">Hörnlina</label>
+                        <input type="number" step="0.5" class="form-control text-center" @bind="State.CornerLine" />
+                    </div>
+                </div>
+
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small text-muted">Odds (Hörnor Över / Under)</label>
+                        <div class="input-group">
+                            <span class="input-group-text fw-bold">Ö</span>
+                            <input type="number" step="0.01" class="form-control text-center" @bind="State.OddsCornersOver" />
+                            <span class="input-group-text fw-bold">U</span>
+                            <input type="number" step="0.01" class="form-control text-center" @bind="State.OddsCornersUnder" />
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <button class="btn btn-primary w-100 fw-bold" @onclick="CalculateCorners">Beräkna hörnor</button>
+                    </div>
+                </div>
+            </div>
+
+            @if (cornerCalcDone && (State.CornerHomeExp + State.CornerAwayExp) > 0)
+            {
+                double lambda = State.CornerHomeExp + State.CornerAwayExp;
+                int threshold = (int)Math.Floor(State.CornerLine);
+                double probUnder = PoissonCdf(threshold, lambda);
+                double probOver = Math.Max(0.0, 1.0 - probUnder);
+
+                <div class="row text-center g-3">
+                    <h6 class="mb-1">
+                        Förväntade hörnor:
+                        <span class="text-primary">@State.CornerHomeExp.ToString("0.0")</span> +
+                        <span class="text-primary">@State.CornerAwayExp.ToString("0.0")</span>
+                        = <strong>@lambda.ToString("0.0")</strong> (Lina @State.CornerLine.ToString("0.0"))
+                    </h6>
+
+                    <div class="col-md-6">
+                        <div class="card border-0 shadow-sm">
+                            <div class="card-body">
+                                <h6 class="text-muted">Över @State.CornerLine.ToString("0.0") hörnor</h6>
+                                <h4 class="fw-bold">@((probOver * 100).ToString("0.0")) %</h4>
+                                <small class="text-muted d-block mb-2">
+                                    Fair odds: @(probOver > 0.001 ? (1.0 / probOver).ToString("0.00") : "-")
+                                </small>
+                                @if (State.OddsCornersOver > 1.0)
+                                {
+                                    double evO = (probOver * State.OddsCornersOver) - 1;
+                                    if (evO > 0)
+                                    {
+                                        <div class="badge bg-success w-100 fs-6">+@((evO * 100).ToString("0.0")) % EV</div>
+                                    }
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="card border-0 shadow-sm">
+                            <div class="card-body">
+                                <h6 class="text-muted">Under @State.CornerLine.ToString("0.0") hörnor</h6>
+                                <h4 class="fw-bold">@((probUnder * 100).ToString("0.0")) %</h4>
+                                <small class="text-muted d-block mb-2">
+                                    Fair odds: @(probUnder > 0.001 ? (1.0 / probUnder).ToString("0.00") : "-")
+                                </small>
+                                @if (State.OddsCornersUnder > 1.0)
+                                {
+                                    double evU = (probUnder * State.OddsCornersUnder) - 1;
+                                    if (evU > 0)
+                                    {
+                                        <div class="badge bg-success w-100 fs-6">+@((evU * 100).ToString("0.0")) % EV</div>
+                                    }
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+
+        <!-- FLIK 4: AUTOMATISK SKANNER -->
         @if (State.ActiveTab == "scanner")
         {
             <div class="card border-0 shadow-sm mb-4">
@@ -448,7 +625,7 @@
                                                     <td><span class="badge bg-primary fs-6">@res.BestPick</span></td>
                                                     <td>@((res.BestProb * 100).ToString("F1"))%</td>
                                                     <td>@res.BestOdds.ToString("F2")</td>
-                                                    <td><span class="badge bg-success fs-6">+@((res.BestEV * 100).ToString("F1"))%</span></td>
+                                                    <td><span class="badge bg-success fs-6">+@((res.BestEV * 100).ToString("0.0"))%</span></td>
                                                 </tr>
                                             }
                                         </tbody>
@@ -472,6 +649,7 @@
 @code {
     private FootballPageState State => AppState.Football;
     private bool isLoading;
+    private bool cornerCalcDone;
 
     protected override void OnInitialized()
     {
@@ -484,6 +662,7 @@
     private void ClearSavedState()
     {
         State.Clear();
+        cornerCalcDone = false;
         for (int i = 0; i < 3; i++) AddScannerRow();
     }
 
@@ -517,6 +696,7 @@
 
         isLoading = true;
         State.Clear();
+        cornerCalcDone = false;
         State.LoadedFileNames = files.Select(f => f.Name).ToList();
 
         try
@@ -532,7 +712,6 @@
                 }
                 else if (file.Name.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
                 {
-                    // Kolla först om CSV-filen är fixtures.csv (saknar målkolumner)
                     var (isFixtures, fixtures) = await FixtureParser.TryParseFixturesAsync(file);
                     if (isFixtures)
                     {
@@ -545,7 +724,6 @@
                 }
             }
 
-            // Hitta alla unika ligor (E0, E1, SP1, D1 osv)
             State.AvailableLeagues = State.AllMatches
                 .Where(m => !string.IsNullOrEmpty(m.Division))
                 .Select(m => m.Division)
@@ -566,7 +744,6 @@
                 ApplyLeagueFilter();
             }
 
-            // Om fixtures.csv var med i uppladdningen: fyll skannern och kör direkt
             if (pendingFixtures.Any())
             {
                 foreach (var fix in pendingFixtures)
@@ -628,6 +805,7 @@
         State.SelectedHomeTeam = "";
         State.SelectedAwayTeam = "";
         State.CalcResult = null;
+        cornerCalcDone = false;
     }
 
     private void CalculateMatch()
@@ -643,7 +821,36 @@
         }
     }
 
-    // --- SKANNER LOGIK ---
+    private void CalculateCorners() => cornerCalcDone = true;
+
+    private static double PoissonCdf(int k, double lambda)
+    {
+        if (k < 0) return 0.0;
+        double sum = 0.0;
+        double term = Math.Exp(-lambda);
+        sum += term;
+        for (int i = 1; i <= k; i++)
+        {
+            term *= lambda / i;
+            sum += term;
+        }
+        return Math.Clamp(sum, 0.0, 1.0);
+    }
+
+    private void OnCornerHomeTeamChanged(ChangeEventArgs e)
+    {
+        State.SelectedHomeTeam = e.Value?.ToString() ?? "";
+        cornerCalcDone = false;
+        UpdateCornerExpectations();
+    }
+
+    private void OnCornerAwayTeamChanged(ChangeEventArgs e)
+    {
+        State.SelectedAwayTeam = e.Value?.ToString() ?? "";
+        cornerCalcDone = false;
+        UpdateCornerExpectations();
+    }
+
     private void AddScannerRow()
     {
         var defaultLeague = State.ScannerRows.LastOrDefault()?.League ?? State.SelectedLeague;
@@ -708,6 +915,36 @@
                         State.ScannedResults.Add(new FootballScannerResult(home.Name, away.Name, "Under 2.5", evUnder25, probs.Under25, row.OddsUnder25, row.MatchDate));
                 }
             }
+        }
+    }
+    private void UpdateCornerExpectations()
+    {
+        if (string.IsNullOrWhiteSpace(State.SelectedHomeTeam) ||
+            string.IsNullOrWhiteSpace(State.SelectedAwayTeam))
+            return;
+
+        var cornerMatches = State.Matches
+            .Where(m => m.HomeCorners.HasValue && m.AwayCorners.HasValue)
+            .ToList();
+
+        if (cornerMatches.Count == 0)
+            return;
+
+        var homeMatches = cornerMatches.Where(m => m.HomeTeam == State.SelectedHomeTeam).ToList();
+        var awayMatches = cornerMatches.Where(m => m.AwayTeam == State.SelectedAwayTeam).ToList();
+
+        double leagueHomeAvg = cornerMatches.Average(m => m.HomeCorners!.Value);
+        double leagueAwayAvg = cornerMatches.Average(m => m.AwayCorners!.Value);
+
+        if (homeMatches.Any() && awayMatches.Any() && leagueHomeAvg > 0 && leagueAwayAvg > 0)
+        {
+            double homeFor = homeMatches.Average(m => m.HomeCorners!.Value);
+            double awayAgainst = awayMatches.Average(m => m.HomeCorners!.Value); // hörnor mot bortalaget på bortaplan
+            double awayFor = awayMatches.Average(m => m.AwayCorners!.Value);
+            double homeAgainst = homeMatches.Average(m => m.AwayCorners!.Value); // hörnor mot hemmalaget på hemmaplan
+
+            State.CornerHomeExp = Math.Round((homeFor * awayAgainst) / leagueHomeAvg, 1);
+            State.CornerAwayExp = Math.Round((awayFor * homeAgainst) / leagueAwayAvg, 1);
         }
     }
 

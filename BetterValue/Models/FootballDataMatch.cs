@@ -14,5 +14,7 @@ public partial record FootballDataMatch(
     [CsvColumn("B365D")] double? OddsDraw,
     [CsvColumn("B365A")] double? OddsAway,
     [CsvColumn("HST")] int? HomeShotsOnTarget = null,
-    [CsvColumn("AST")] int? AwayShotsOnTarget = null
+    [CsvColumn("AST")] int? AwayShotsOnTarget = null,
+    [CsvColumn("HC")] int? HomeCorners = null,
+    [CsvColumn("AC")] int? AwayCorners = null
 );
