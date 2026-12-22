@@ -7,6 +7,7 @@
 @inject IExcelParserService ExcelParser
 @inject FixtureCsvParserService FixtureParser
 @inject AppStateService AppState
+@inject MatchInsightService InsightService
 
 <PageTitle>OddsAnalytics - ValueBetter</PageTitle>
 
@@ -154,7 +155,7 @@
 
             <hr />
             <h5 class="mb-3">Manuell Match-Kalkylator (1X2)</h5>
-            <div class="row g-2 align-items-end mb-4 bg-light p-3 rounded shadow-sm border">
+            <div class="row g-2 align-items-end mb-3 bg-light p-3 rounded shadow-sm border">
                 <div class="col-md-3">
                     <label class="form-label fw-bold small">Hemmalag</label>
                     <select class="form-select form-select-sm" @bind="State.SelectedHomeTeam">
@@ -186,6 +187,16 @@
                 <div class="col-md-1">
                     <button type="button" class="btn btn-sm btn-primary w-100 fw-bold" @onclick="CalculateMatch">Kör</button>
                 </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label small fw-bold">
+                    Valfri dagsfärsk kontext till AI (skador, avstängningar, startelvor, Europaspel)
+                </label>
+                <textarea class="form-control form-control-sm"
+                          rows="2"
+                          placeholder="Ex: Hemmalaget saknar ordinarie mittback, bortalaget roterar efter CL..."
+                          @bind="extraMatchContext"></textarea>
             </div>
 
             @if (State.CalcResult != null)
@@ -236,6 +247,8 @@
                         </div>
                     </div>
                 </div>
+
+                @RenderAiInsightCard()
             }
         }
 
@@ -267,7 +280,7 @@
                     </div>
                 </div>
 
-                <div class="row g-3 align-items-end">
+                <div class="row g-3 align-items-end mb-3">
                     <div class="col-md-4">
                         <label class="form-label fw-bold small text-muted">Odds (2,5 mål)</label>
                         <div class="input-group">
@@ -296,6 +309,16 @@
                     <div class="col-md-2">
                         <button type="button" class="btn btn-primary w-100 fw-bold" @onclick="CalculateMatch">Kör</button>
                     </div>
+                </div>
+
+                <div>
+                    <label class="form-label small fw-bold text-muted">
+                        Valfri dagsfärsk kontext till AI (skador, avstängningar, startelvor, Europaspel)
+                    </label>
+                    <textarea class="form-control form-control-sm"
+                              rows="2"
+                              placeholder="Ex: Båda lagens bästa anfallare tveksamma, historiskt målsnåla derbymöten..."
+                              @bind="extraMatchContext"></textarea>
                 </div>
             </div>
 
@@ -415,12 +438,15 @@
                         </div>
                     </div>
                 </div>
+
+                @RenderAiInsightCard()
             }
         }
 
         <!-- FLIK 3: HÖRNOR (ÖVER/UNDER) -->
         @if (State.ActiveTab == "corners")
         {
+            <!-- OFÖRÄNDRAD HÖRNKALKYLATOR -->
             <h5 class="mb-3">Hörn-Kalkylator (Över/Under)</h5>
             <div class="bg-light p-4 rounded shadow-sm border mb-4">
                 <div class="small text-muted mb-2">
@@ -537,6 +563,7 @@
         <!-- FLIK 4: AUTOMATISK SKANNER -->
         @if (State.ActiveTab == "scanner")
         {
+            <!-- OFÖRÄNDRAD SKANNER -->
             <div class="card border-0 shadow-sm mb-4">
                 <div class="card-header bg-success text-white d-flex justify-content-between align-items-center p-0">
                     <button type="button"
@@ -704,6 +731,63 @@
 </div>
 
 @code {
+    private RenderFragment RenderAiInsightCard() => __builder =>
+    {
+        <div class="card bg-dark border border-info-subtle shadow-sm mt-4 mb-2 text-start">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                    <span class="text-info fw-bold">✨ AI-matchanalys &amp; speltips</span>
+                    <button type="button"
+                            class="btn btn-sm btn-outline-info fw-bold"
+                            disabled="@isGeneratingInsight"
+                            @onclick="GenerateMatchInsight">
+                        @(isGeneratingInsight ? "Söker & analyserar..." : "Kör om AI-analys")
+                    </button>
+                </div>
+
+                @if (isGeneratingInsight)
+                {
+                    <div class="text-light-emphasis small py-2">
+                        Söker skador, avstängningar, form och H2H samt granskar Poisson-modellen...
+                    </div>
+                }
+
+                @if (!string.IsNullOrEmpty(insightError))
+                {
+                    <div class="alert alert-warning mt-2 mb-0 py-2 small">@insightError</div>
+                }
+
+                @if (currentInsight is not null)
+                {
+                    var pickText = string.IsNullOrWhiteSpace(currentInsight.Pick) ? "Ingen tydlig pick" : currentInsight.Pick.Trim();
+                    var pickLower = pickText.ToLowerInvariant();
+                    var badgeClass = pickLower.Contains("avstå") || pickLower.Contains("pass") || pickLower.Contains("ingen")
+                        ? "bg-secondary text-light"
+                        : pickLower.Contains("låg") || pickLower.Contains("osäker") || pickLower.Contains("försiktig")
+                            ? "bg-warning text-dark"
+                            : "bg-success text-white";
+
+                    <article class="mt-2 pt-3 border-top border-secondary">
+                        <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-2">
+                            <h6 class="text-info fw-bold mb-0">@currentInsight.Headline</h6>
+                            <span class="badge @badgeClass fs-6 px-3 py-2 shadow-sm">
+                                🎯 Speltips: @pickText
+                            </span>
+                        </div>
+                        <ul class="small text-light mb-2">
+                            @foreach (var factor in currentInsight.KeyFactors)
+                            {
+                                <li>@factor</li>
+                            }
+                        </ul>
+                        <p class="small text-warning mb-0">
+                            <strong>Brasklapp:</strong> @currentInsight.Caveat
+                        </p>
+                    </article>
+                }
+            </div>
+        </div>
+    };
 
     private string loadingStatusText = "Förbereder filer...";
     private FootballPageState State => AppState.Football;
@@ -711,6 +795,12 @@
     private bool cornerCalcDone;
     private bool isScannerListOpen = true;
     private bool isScannedResultsOpen = true;
+
+    private bool isGeneratingInsight;
+    private string? insightError;
+    private string? extraMatchContext;
+    private MatchInsightResponse? currentInsight;
+    private int insightRequestVersion;
 
     protected override void OnInitialized()
     {
@@ -727,10 +817,14 @@
 
     private void ClearSavedState()
     {
+        insightRequestVersion++;
         State.Clear();
         cornerCalcDone = false;
         isScannerListOpen = true;
         isScannedResultsOpen = true;
+        isGeneratingInsight = false;
+        currentInsight = null;
+        insightError = null;
         for (int i = 0; i < 3; i++) AddScannerRow();
     }
 
@@ -762,7 +856,11 @@
         var files = e.GetMultipleFiles(maximumFileCount: 25);
         if (files.Count == 0) return;
 
+        insightRequestVersion++;
         isLoading = true;
+        isGeneratingInsight = false;
+        currentInsight = null;
+        insightError = null;
         State.Clear();
         cornerCalcDone = false;
         State.LoadedFileNames = files.Select(f => f.Name).ToList();
@@ -879,6 +977,11 @@
 
     private void ApplyLeagueFilter()
     {
+        insightRequestVersion++;
+        isGeneratingInsight = false;
+        currentInsight = null;
+        insightError = null;
+
         State.Matches = State.AllMatches.Where(m => m.Division == State.SelectedLeague).ToList();
         State.Teams = State.TeamsByLeague.TryGetValue(State.SelectedLeague, out var leagueTeams) ? leagueTeams : new();
 
@@ -895,9 +998,86 @@
 
         if (home != null && away != null)
         {
+            currentInsight = null;
+            insightError = null;
+
             double avgHome = State.Teams.Average(t => t.HomeGoalsScoredAvg);
             double avgAway = State.Teams.Average(t => t.AwayGoalsScoredAvg);
             State.CalcResult = PoissonService.CalculateProbabilities(home, away, avgHome, avgAway);
+
+            // Visa Poisson-siffrorna direkt och kör AI-analysen i bakgrunden
+            _ = GenerateMatchInsight();
+        }
+    }
+
+    private async Task GenerateMatchInsight()
+    {
+        if (State.CalcResult is null)
+        {
+            insightError = "Kör Poisson-analys först.";
+            return;
+        }
+
+        int requestVersion = ++insightRequestVersion;
+        isGeneratingInsight = true;
+        insightError = null;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            var calc = State.CalcResult;
+            double pHomeZero = Math.Exp(-calc.ExpectedHomeGoals);
+            double pAwayZero = Math.Exp(-calc.ExpectedAwayGoals);
+            double probBttsYes = (1.0 - pHomeZero) * (1.0 - pAwayZero);
+
+            var marketSummary = $"Liga: {State.SelectedLeague} | 1X2: {calc.HomeWin * 100:F1}% / {calc.Draw * 100:F1}% / {calc.AwayWin * 100:F1}% | Ö2.5: {calc.Over25 * 100:F1}% | U2.5: {calc.Under25 * 100:F1}% | Ö3.5: {calc.Over35 * 100:F1}% | BLGM Ja: {probBttsYes * 100:F1}%";
+            var combinedContext = string.IsNullOrWhiteSpace(extraMatchContext)
+                ? marketSummary
+                : $"{extraMatchContext.Trim()} | {marketSummary}";
+
+            var request = new MatchInsightRequest(
+                Sport: string.IsNullOrWhiteSpace(State.SelectedLeague) ? "Fotboll" : $"Fotboll ({State.SelectedLeague})",
+                HomeTeam: State.SelectedHomeTeam,
+                AwayTeam: State.SelectedAwayTeam,
+                ExpectedHomeGoals: calc.ExpectedHomeGoals,
+                ExpectedAwayGoals: calc.ExpectedAwayGoals,
+                HomeMoneylineProb: calc.HomeWin,
+                AwayMoneylineProb: calc.AwayWin,
+                Over55Prob: calc.Over25,
+                Under55Prob: calc.Under25,
+                HomePucklineMinus15Prob: 0,
+                AwayPucklineMinus15Prob: 0,
+                HomeBackToBack: false,
+                AwayBackToBack: false,
+                HomeGoalieAdjustment: "Ej tillämpligt (fotboll)",
+                AwayGoalieAdjustment: "Ej tillämpligt (fotboll)",
+                ExtraContext: combinedContext
+            );
+
+            var result = await InsightService.GetInsightAsync(request);
+            if (requestVersion != insightRequestVersion)
+                return;
+
+            if (result.IsSuccess && result.Insight is not null)
+            {
+                currentInsight = result.Insight;
+            }
+            else
+            {
+                insightError = result.ErrorMessage ?? "Kunde inte hämta AI-förklaring.";
+            }
+        }
+        catch (Exception ex)
+        {
+            if (requestVersion == insightRequestVersion)
+                insightError = $"Kunde inte hämta AI-analys: {ex.Message}";
+        }
+        finally
+        {
+            if (requestVersion == insightRequestVersion)
+                isGeneratingInsight = false;
+
+            await InvokeAsync(StateHasChanged);
         }
     }
 

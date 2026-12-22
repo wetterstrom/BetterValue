@@ -21,6 +21,7 @@ public sealed record MatchInsightRequest(
 
 public sealed record MatchInsightResponse(
     string Headline,               // Kort slutsats, 1 mening
+    string Pick,                   // Konkret speltips, t.ex. "Under 5.5 mål" eller "Avstå"
     string[] KeyFactors,           // 2–3 korta punkter
     string Caveat                  // Brasklapp / variansrisk
 );

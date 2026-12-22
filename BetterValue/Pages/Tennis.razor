@@ -3,6 +3,7 @@
 @using BetterValue.Service
 @inject TennisCsvParserService TennisCsvParser
 @inject TennisMarkovService TennisMarkov
+@inject MatchInsightService InsightService
 
 <PageTitle>Tennis - BetterValue</PageTitle>
 
@@ -12,7 +13,7 @@
     <!-- UPPLADDNING -->
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body">
-            <label class="form-label fw-bold">Läs in TennisMyLife CSV-fil(er) (t.ex. 2025.csv & 2026.csv)</label>
+            <label class="form-label fw-bold">Läs in TennisMyLife CSV-fil(er) (t.ex. 2025.csv &amp; 2026.csv)</label>
             <InputFile OnChange="HandleFileSelected" multiple accept=".csv" class="form-control" />
 
             @if (isLoading)
@@ -75,8 +76,18 @@
                         </select>
                     </div>
                     <div class="col-md-2">
-                        <button class="btn btn-primary w-100 fw-bold" @onclick="CalculateMatch">Beräkna</button>
+                        <button type="button" class="btn btn-primary w-100 fw-bold" @onclick="CalculateMatch">Beräkna + AI</button>
                     </div>
+                </div>
+
+                <div class="mt-3">
+                    <label class="form-label small fw-bold">
+                        Valfri dagsfärsk kontext till AI (skador, trötthet, matcher senaste dagarna)
+                    </label>
+                    <textarea class="form-control form-control-sm"
+                              rows="2"
+                              placeholder="Ex: Spelare 1 spelade 3-setare igår, Spelare 2 kommer från skadeuppehåll..."
+                              @bind="extraMatchContext"></textarea>
                 </div>
 
                 @if (calcResult != null && calcP1 != null && calcP2 != null)
@@ -148,15 +159,71 @@
                             }
                         </div>
                     }
+
+                    <!-- AI-MATCHANALYS & SPELTIPS -->
+                    <div class="card bg-dark border border-info-subtle shadow-sm mt-3 text-start">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                <span class="text-info fw-bold">✨ AI-matchanalys &amp; speltips</span>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-info fw-bold"
+                                        disabled="@isGeneratingInsight"
+                                        @onclick="GenerateMatchInsight">
+                                    @(isGeneratingInsight ? "Söker & analyserar..." : "Kör om AI-analys")
+                                </button>
+                            </div>
+
+                            @if (isGeneratingInsight)
+                            {
+                                <div class="text-light-emphasis small py-2">
+                                    Söker skador, form, underlagsstatistik och H2H samt granskar modellen...
+                                </div>
+                            }
+
+                            @if (!string.IsNullOrEmpty(insightError))
+                            {
+                                <div class="alert alert-warning mt-2 mb-0 py-2 small">@insightError</div>
+                            }
+
+                            @if (currentInsight is not null)
+                            {
+                                var pickText = string.IsNullOrWhiteSpace(currentInsight.Pick) ? "Ingen tydlig pick" : currentInsight.Pick.Trim();
+                                var pickLower = pickText.ToLowerInvariant();
+                                var badgeClass = pickLower.Contains("avstå") || pickLower.Contains("pass") || pickLower.Contains("ingen")
+                                    ? "bg-secondary text-light"
+                                    : pickLower.Contains("låg") || pickLower.Contains("osäker") || pickLower.Contains("försiktig")
+                                        ? "bg-warning text-dark"
+                                        : "bg-success text-white";
+
+                                <article class="mt-2 pt-3 border-top border-secondary">
+                                    <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-2">
+                                        <h6 class="text-info fw-bold mb-0">@currentInsight.Headline</h6>
+                                        <span class="badge @badgeClass fs-6 px-3 py-2 shadow-sm">
+                                            🎯 Speltips: @pickText
+                                        </span>
+                                    </div>
+                                    <ul class="small text-light mb-2">
+                                        @foreach (var factor in currentInsight.KeyFactors)
+                                        {
+                                            <li>@factor</li>
+                                        }
+                                    </ul>
+                                    <p class="small text-warning mb-0">
+                                        <strong>Brasklapp:</strong> @currentInsight.Caveat
+                                    </p>
+                                </article>
+                            }
+                        </div>
+                    </div>
                 }
             </div>
         </div>
 
-        <!-- VÄRDESKANNER (Samma upplägg som Hockey.razor) -->
+        <!-- VÄRDESKANNER -->
         <div class="card border-0 shadow-sm mb-4">
             <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
-                <h5 class="mb-0">Kupong-skanner (Matchvinnare & Ö/U Game)</h5>
-                <button class="btn btn-sm btn-light fw-bold text-success" @onclick="AddScannerRow">+ Lägg till match</button>
+                <h5 class="mb-0">Kupong-skanner (Matchvinnare &amp; Ö/U Game)</h5>
+                <button type="button" class="btn btn-sm btn-light fw-bold text-success" @onclick="AddScannerRow">+ Lägg till match</button>
             </div>
             <div class="card-body bg-light">
                 @foreach (var row in scannerRows)
@@ -195,13 +262,13 @@
                             </div>
                         </div>
                         <div class="col-md-1 text-end">
-                            <button class="btn btn-sm btn-outline-danger w-100" @onclick="() => RemoveScannerRow(row)">✕</button>
+                            <button type="button" class="btn btn-sm btn-outline-danger w-100" @onclick="() => RemoveScannerRow(row)">✕</button>
                         </div>
                     </div>
                 }
 
                 <div class="text-center mt-3">
-                    <button class="btn btn-success btn-lg fw-bold px-5 shadow" @onclick="RunScanner">🔍 Skanna efter Spelvärde!</button>
+                    <button type="button" class="btn btn-success btn-lg fw-bold px-5 shadow" @onclick="RunScanner">🔍 Skanna efter Spelvärde!</button>
                 </div>
             </div>
         </div>
@@ -255,6 +322,12 @@
     private TennisPlayerStats? calcP1;
     private TennisPlayerStats? calcP2;
 
+    private bool isGeneratingInsight;
+    private string? insightError;
+    private string? extraMatchContext;
+    private MatchInsightResponse? currentInsight;
+    private int insightRequestVersion;
+
     private List<TennisScannerRow> scannerRows = new();
     private List<TennisScannerResult> scannedResults = new();
 
@@ -265,7 +338,11 @@
 
     private async Task HandleFileSelected(InputFileChangeEventArgs e)
     {
+        insightRequestVersion++;
         isLoading = true;
+        isGeneratingInsight = false;
+        currentInsight = null;
+        insightError = null;
         errorMessage = null;
         calcResult = null;
         scannedResults.Clear();
@@ -294,7 +371,89 @@
         calcP2 = players.FirstOrDefault(p => p.Name.Equals(selectedPlayer2, StringComparison.OrdinalIgnoreCase));
         if (calcP1 != null && calcP2 != null)
         {
+            currentInsight = null;
+            insightError = null;
             calcResult = TennisMarkov.CalculateProbabilities(calcP1, calcP2, tourAverages, selectedSurface, selectedBestOf);
+
+            // Visa Markov/Elo-siffrorna direkt och starta AI-analysen i bakgrunden
+            _ = GenerateMatchInsight();
+        }
+    }
+
+    private async Task GenerateMatchInsight()
+    {
+        if (calcResult is null || calcP1 is null || calcP2 is null)
+        {
+            insightError = "Beräkna en match först.";
+            return;
+        }
+
+        int requestVersion = ++insightRequestVersion;
+        isGeneratingInsight = true;
+        insightError = null;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            var overProb = calcResult.OverGamesProb(calcResult.MedianGamesLine);
+            var underProb = calcResult.UnderGamesProb(calcResult.MedianGamesLine);
+            var warningsText = calcResult.Warnings.Any() ? $" | Modellvarningar: {string.Join("; ", calcResult.Warnings)}" : "";
+
+            var marketSummary =
+                $"Underlag: {selectedSurface} (Bo{selectedBestOf}) | " +
+                $"Snitt game: {calcResult.ExpectedTotalGames:F1} (50/50-lina {calcResult.MedianGamesLine:F1}) | " +
+                $"{calcP1.Name} Hold: {calcResult.Player1HoldProb * 100:F1}%, Elo: {Math.Round(calcP1.OverallElo)} ({selectedSurface}: {Math.Round(calcP1.GetSurfaceElo(selectedSurface))}) | " +
+                $"{calcP2.Name} Hold: {calcResult.Player2HoldProb * 100:F1}%, Elo: {Math.Round(calcP2.OverallElo)} ({selectedSurface}: {Math.Round(calcP2.GetSurfaceElo(selectedSurface))}) | " +
+                $"Elo-win: {calcResult.Player1EloWin * 100:F0}% | Serve/Retur-win: {calcResult.Player1PureServeWin * 100:F0}%" +
+                warningsText;
+
+            var combinedContext = string.IsNullOrWhiteSpace(extraMatchContext)
+                ? marketSummary
+                : $"{extraMatchContext.Trim()} | {marketSummary}";
+
+            var request = new MatchInsightRequest(
+                Sport: $"Tennis ({selectedSurface}, Bo{selectedBestOf})",
+                HomeTeam: calcP1.Name,
+                AwayTeam: calcP2.Name,
+                ExpectedHomeGoals: calcResult.ExpectedTotalGames / 2.0,
+                ExpectedAwayGoals: calcResult.ExpectedTotalGames / 2.0,
+                HomeMoneylineProb: calcResult.Player1Win,
+                AwayMoneylineProb: calcResult.Player2Win,
+                Over55Prob: overProb,
+                Under55Prob: underProb,
+                HomePucklineMinus15Prob: calcResult.Player1StraightSets,
+                AwayPucklineMinus15Prob: calcResult.Player2StraightSets,
+                HomeBackToBack: false,
+                AwayBackToBack: false,
+                HomeGoalieAdjustment: "Ej tillämpligt (tennis)",
+                AwayGoalieAdjustment: "Ej tillämpligt (tennis)",
+                ExtraContext: combinedContext
+            );
+
+            var result = await InsightService.GetInsightAsync(request);
+            if (requestVersion != insightRequestVersion)
+                return;
+
+            if (result.IsSuccess && result.Insight is not null)
+            {
+                currentInsight = result.Insight;
+            }
+            else
+            {
+                insightError = result.ErrorMessage ?? "Kunde inte hämta AI-förklaring.";
+            }
+        }
+        catch (Exception ex)
+        {
+            if (requestVersion == insightRequestVersion)
+                insightError = $"Kunde inte hämta AI-analys: {ex.Message}";
+        }
+        finally
+        {
+            if (requestVersion == insightRequestVersion)
+                isGeneratingInsight = false;
+
+            await InvokeAsync(StateHasChanged);
         }
     }
 

@@ -89,7 +89,7 @@
 
     @if (State.Teams.Any())
     {
-        <div class="alert alert-success shadow-sm d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="alert alert-success shadow-sm d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
             <div>
                 <span class="fw-bold">✅ Laddade in @State.Teams.Count lag</span>
                 @if (!string.IsNullOrEmpty(State.LoadedFileName))
@@ -107,275 +107,329 @@
             <button type="button" class="btn btn-sm btn-outline-danger" @onclick="ClearSavedState">Rensa data</button>
         </div>
 
-        <!-- HITTADE VÄRDESPEL VISAS DIREKT HÖGST UPP NÄR SKANNERN KÖRTS -->
-        @if (State.ScannedResults.Any())
+        <!-- FLIKNAVIGERING -->
+        <ul class="nav nav-tabs mb-4 fw-bold">
+            <li class="nav-item">
+                <button type="button"
+                        class="nav-link @(activeTab == HockeyTab.ValueBets ? "active" : "")"
+                        @onclick="() => activeTab = HockeyTab.ValueBets">
+                    🎯 Värdespel (+EV)
+                    @if (State.ScannedResults.Any())
+                    {
+                        <span class="badge bg-success ms-1">@State.ScannedResults.Count</span>
+                    }
+                </button>
+            </li>
+            <li class="nav-item">
+                <button type="button"
+                        class="nav-link @(activeTab == HockeyTab.MatchAnalysis ? "active" : "")"
+                        @onclick="() => activeTab = HockeyTab.MatchAnalysis">
+                    🔬 Matchanalys + AI
+                </button>
+            </li>
+        </ul>
+
+        @if (activeTab == HockeyTab.ValueBets)
         {
-            <h4 class="mb-3 fw-bold">✅ Hittade Värdespel (+EV) — @GetLeagueLabel()</h4>
-            <div class="premium-table-container mb-5">
+            @if (State.ScannedResults.Any())
+            {
+                <h4 class="mb-3 fw-bold">✅ Hittade Värdespel (+EV) — @GetLeagueLabel()</h4>
+                <div class="premium-table-container mb-5">
+                    <table class="table table-hover premium-table mb-0 align-middle">
+                        <thead class="bg-success text-white">
+                            <tr>
+                                <th>Tid</th>
+                                <th>Match</th>
+                                <th>Sim. xG</th>
+                                <th>Speltips</th>
+                                <th>Din Chans</th>
+                                <th>Odds</th>
+                                <th>Spelbolag</th>
+                                <th>Edge (+EV)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var res in State.ScannedResults)
+                            {
+                                <tr>
+                                    <td class="small text-muted">@res.StartTime</td>
+                                    <td class="fw-bold">@res.Match</td>
+                                    <td class="text-muted">@res.ExpectedGoals</td>
+                                    <td><span class="badge bg-primary fs-6 shadow-sm">@res.Pick</span></td>
+                                    <td>@((res.Prob * 100).ToString("F1"))%</td>
+                                    <td class="fw-semibold">@res.Odds.ToString("F2")</td>
+                                    <td class="small text-muted">@res.Bookie</td>
+                                    <td><span class="ev-badge">+@((res.EV * 100).ToString("F1"))%</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else if (State.HasRunScanner && !isFetchingOdds)
+            {
+                <div class="alert alert-secondary shadow-sm mb-4">
+                    Skanningen är klar – inga +EV-spel hittades på de nuvarande oddsen.
+                </div>
+            }
+
+            <h3 class="mb-4 text-success fw-bold">📋 Matchlista &amp; Oddsinmatning (@GetLeagueLabel())</h3>
+
+            <div class="premium-table-container mb-4">
                 <table class="table table-hover premium-table mb-0 align-middle">
-                    <thead class="bg-success text-white">
+                    <thead>
                         <tr>
                             <th>Tid</th>
-                            <th>Match</th>
-                            <th>Sim. xG</th>
-                            <th>Speltips</th>
-                            <th>Din Chans</th>
-                            <th>Odds</th>
-                            <th>Spelbolag</th>
-                            <th>Edge (+EV)</th>
+                            <th>Hemmalag</th>
+                            <th>Bortalag</th>
+                            <th>Odds 1 (ML)</th>
+                            <th>Odds 2 (ML)</th>
+                            <th>Mållina</th>
+                            <th>Odds Över</th>
+                            <th>Odds Under</th>
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var res in State.ScannedResults)
+                        @foreach (var row in State.ScannerRows)
                         {
                             <tr>
-                                <td class="small text-muted">@res.StartTime</td>
-                                <td class="fw-bold">@res.Match</td>
-                                <td class="text-muted">@res.ExpectedGoals</td>
-                                <td><span class="badge bg-primary fs-6 shadow-sm">@res.Pick</span></td>
-                                <td>@((res.Prob * 100).ToString("F1"))%</td>
-                                <td class="fw-semibold">@res.Odds.ToString("F2")</td>
-                                <td class="small text-muted">@res.Bookie</td>
-                                <td><span class="ev-badge">+@((res.EV * 100).ToString("F1"))%</span></td>
+                                <td class="small text-muted text-nowrap">@row.StartTime</td>
+                                <td>
+                                    <select class="form-select form-select-sm shadow-sm" @bind="row.HomeTeam">
+                                        <option value="">Välj...</option>
+                                        @foreach (var t in State.Teams.OrderBy(x => x.team))
+                                        {
+                                            <option value="@t.team">@t.team</option>
+                                        }
+                                    </select>
+                                </td>
+                                <td>
+                                    <select class="form-select form-select-sm shadow-sm" @bind="row.AwayTeam">
+                                        <option value="">Välj...</option>
+                                        @foreach (var t in State.Teams.OrderBy(x => x.team))
+                                        {
+                                            <option value="@t.team">@t.team</option>
+                                        }
+                                    </select>
+                                </td>
+                                <td><input type="number" step="0.01" class="form-control form-control-sm shadow-sm" @bind="row.Odds1" /></td>
+                                <td><input type="number" step="0.01" class="form-control form-control-sm shadow-sm" @bind="row.Odds2" /></td>
+                                <td>
+                                    <select class="form-select form-select-sm shadow-sm" @bind="row.GoalLine">
+                                        <option value="4.5">4.5</option>
+                                        <option value="5.0">5.0</option>
+                                        <option value="5.5">5.5</option>
+                                        <option value="6.5">6.5</option>
+                                    </select>
+                                </td>
+                                <td><input type="number" step="0.01" class="form-control form-control-sm shadow-sm" @bind="row.OddsOver" /></td>
+                                <td><input type="number" step="0.01" class="form-control form-control-sm shadow-sm" @bind="row.OddsUnder" /></td>
+                                <td>
+                                    <button type="button" class="btn btn-sm btn-outline-danger fw-bold shadow-sm" @onclick="() => RemoveScannerRow(row)">X</button>
+                                </td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
+
+            <div class="d-flex gap-2 mb-5">
+                <button type="button" class="btn btn-secondary shadow-sm" @onclick="AddScannerRow">+ Lägg till match</button>
+                <button type="button" class="btn-premium-success fw-bold px-4 py-2" @onclick="RunScanner">Skanna efter Värdespel</button>
+            </div>
         }
-        else if (State.HasRunScanner && !isFetchingOdds)
+        else
         {
-            <div class="alert alert-secondary shadow-sm mb-4">
-                Skanningen är klar – inga +EV-spel hittades på de nuvarande oddsen.
-            </div>
-        }
-
-        <!-- ENKLA KALKYLATORN -->
-        <div class="row mb-3">
-            <div class="col-md-6 mb-3">
-                <label class="form-label fw-bold">Hemmalag:</label>
-                <select class="form-select shadow-sm mb-2" @bind="State.SelectedHomeTeam">
-                    <option value="">-- Välj hemmalag --</option>
-                    @foreach (var t in State.Teams.OrderBy(x => x.team))
-                    {
-                        <option value="@t.team">@t.team</option>
-                    }
-                </select>
-                <div class="d-flex gap-3 align-items-center">
-                    <select class="form-select form-select-sm w-auto"
-                            value="@GetGoalieKey(State.HomeGoalieFactor)"
-                            @onchange="e => State.HomeGoalieFactor = ParseGoalieFactor(e.Value?.ToString())">
-                        <option value="top">Målvakt: Topp / 1:a (-7%)</option>
-                        <option value="normal">Målvakt: Normal (0%)</option>
-                        <option value="backup">Målvakt: Backup (+10%)</option>
+            <!-- FLIK 2: MANUELL MATCHANALYS + AI -->
+            <div class="row mb-3">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label fw-bold">Hemmalag:</label>
+                    <select class="form-select shadow-sm mb-2" @bind="State.SelectedHomeTeam">
+                        <option value="">-- Välj hemmalag --</option>
+                        @foreach (var t in State.Teams.OrderBy(x => x.team))
+                        {
+                            <option value="@t.team">@t.team</option>
+                        }
                     </select>
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="homeB2B" @bind="State.HomeBackToBack" />
-                        <label class="form-check-label small fw-semibold" for="homeB2B">Spelade igår (B2B)</label>
+                    <div class="d-flex gap-3 align-items-center">
+                        <select class="form-select form-select-sm w-auto"
+                                value="@GetGoalieKey(State.HomeGoalieFactor)"
+                                @onchange="e => State.HomeGoalieFactor = ParseGoalieFactor(e.Value?.ToString())">
+                            <option value="top">Målvakt: Topp / 1:a (-7%)</option>
+                            <option value="normal">Målvakt: Normal (0%)</option>
+                            <option value="backup">Målvakt: Backup (+10%)</option>
+                        </select>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="homeB2B" @bind="State.HomeBackToBack" />
+                            <label class="form-check-label small fw-semibold" for="homeB2B">Spelade igår (B2B)</label>
+                        </div>
                     </div>
                 </div>
-            </div>
 
-            <div class="col-md-6 mb-3">
-                <label class="form-label fw-bold">Bortalag:</label>
-                <select class="form-select shadow-sm mb-2" @bind="State.SelectedAwayTeam">
-                    <option value="">-- Välj bortalag --</option>
-                    @foreach (var t in State.Teams.OrderBy(x => x.team))
-                    {
-                        <option value="@t.team">@t.team</option>
-                    }
-                </select>
-                <div class="d-flex gap-3 align-items-center">
-                    <select class="form-select form-select-sm w-auto"
-                            value="@GetGoalieKey(State.AwayGoalieFactor)"
-                            @onchange="e => State.AwayGoalieFactor = ParseGoalieFactor(e.Value?.ToString())">
-                        <option value="top">Målvakt: Topp / 1:a (-7%)</option>
-                        <option value="normal">Målvakt: Normal (0%)</option>
-                        <option value="backup">Målvakt: Backup (+10%)</option>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label fw-bold">Bortalag:</label>
+                    <select class="form-select shadow-sm mb-2" @bind="State.SelectedAwayTeam">
+                        <option value="">-- Välj bortalag --</option>
+                        @foreach (var t in State.Teams.OrderBy(x => x.team))
+                        {
+                            <option value="@t.team">@t.team</option>
+                        }
                     </select>
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="awayB2B" @bind="State.AwayBackToBack" />
-                        <label class="form-check-label small fw-semibold" for="awayB2B">Spelade igår (B2B)</label>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <button type="button" class="btn-premium-blue w-100 fw-bold py-2 mb-4" @onclick="CalculateMatch">Kör Poisson-analys</button>
-
-        @if (State.CalcResult != null)
-        {
-            double active50 = Math.Max(0.0, 1.0 - State.CalcResult.Push50);
-            double over50NoPush = active50 > 0.001 ? State.CalcResult.Over55 / active50 : 0;
-            double under50NoPush = active50 > 0.001 ? State.CalcResult.Under45 / active50 : 0;
-
-            <div class="text-center mb-3 fs-5">
-                Simulerat xG:
-                <strong class="text-primary">@State.CalcResult.ExpectedHomeGoals.ToString("F2")</strong>
-                –
-                <strong class="text-primary">@State.CalcResult.ExpectedAwayGoals.ToString("F2")</strong>
-                <span class="text-muted fs-6 ms-2">(Totalt @((State.CalcResult.ExpectedHomeGoals + State.CalcResult.ExpectedAwayGoals).ToString("F2")) mål)</span>
-            </div>
-
-            <div class="row mt-2">
-                <div class="col-md-4 mb-3">
-                    <div class="premium-card h-100">
-                        <div class="premium-card-header-blue fw-bold fs-5">Moneyline (Inkl. OT)</div>
-                        <div class="card-body text-center p-4">
-                            <p class="fs-5 mb-2">1: <strong>@((State.CalcResult.HomeMoneyline * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.HomeMoneyline))</p>
-                            <p class="fs-5 mb-2">2: <strong>@((State.CalcResult.AwayMoneyline * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.AwayMoneyline))</p>
-                            <hr />
-                            <small class="text-muted">
-                                60 min (1X2): @((State.CalcResult.HomeWinReg * 100).ToString("F1"))% / @((State.CalcResult.DrawReg * 100).ToString("F1"))% / @((State.CalcResult.AwayWinReg * 100).ToString("F1"))%
-                            </small>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <div class="premium-card h-100">
-                        <div class="premium-card-header-green fw-bold fs-5">Målmarknad (Inkl. OT)</div>
-                        <div class="card-body text-center p-3">
-                            <p class="small mb-1">Över 4.5: <strong>@((State.CalcResult.Over45 * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.Over45))</p>
-                            <p class="small mb-2">Under 4.5: <strong>@((State.CalcResult.Under45 * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.Under45))</p>
-                            <hr class="my-2" />
-                            <p class="small mb-1">Över 5.0: <strong>@((over50NoPush * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.Over55, State.CalcResult.Push50))</p>
-                            <p class="small mb-1">Under 5.0: <strong>@((under50NoPush * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.Under45, State.CalcResult.Push50))</p>
-                            <small class="text-muted d-block mb-2">Push (exakt 5 mål): @((State.CalcResult.Push50 * 100).ToString("F1"))%</small>
-                            <hr class="my-2" />
-                            <p class="small mb-1">Över 5.5: <strong>@((State.CalcResult.Over55 * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.Over55))</p>
-                            <p class="small mb-2">Under 5.5: <strong>@((State.CalcResult.Under55 * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.Under55))</p>
-                            <hr class="my-2" />
-                            <p class="small mb-1">Över 6.5: <strong>@((State.CalcResult.Over65 * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.Over65))</p>
-                            <p class="small mb-0">Under 6.5: <strong>@((State.CalcResult.Under65 * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.Under65))</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <div class="premium-card h-100">
-                        <div class="premium-card-header-blue fw-bold fs-5">Puckline (-1.5)</div>
-                        <div class="card-body text-center p-4">
-                            <p class="fs-5 mb-2">@State.SelectedHomeTeam -1.5:<br /><strong>@((State.CalcResult.HomePucklineMinus15 * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.HomePucklineMinus15))</p>
-                            <p class="fs-5 mb-0">@State.SelectedAwayTeam -1.5:<br /><strong>@((State.CalcResult.AwayPucklineMinus15 * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.AwayPucklineMinus15))</p>
+                    <div class="d-flex gap-3 align-items-center">
+                        <select class="form-select form-select-sm w-auto"
+                                value="@GetGoalieKey(State.AwayGoalieFactor)"
+                                @onchange="e => State.AwayGoalieFactor = ParseGoalieFactor(e.Value?.ToString())">
+                            <option value="top">Målvakt: Topp / 1:a (-7%)</option>
+                            <option value="normal">Målvakt: Normal (0%)</option>
+                            <option value="backup">Målvakt: Backup (+10%)</option>
+                        </select>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="awayB2B" @bind="State.AwayBackToBack" />
+                            <label class="form-check-label small fw-semibold" for="awayB2B">Spelade igår (B2B)</label>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- AI-MATCHFÖRKLARING (ON-DEMAND) -->
-            <div class="card bg-dark border border-info-subtle shadow-sm mt-3 mb-4">
-                <div class="card-body">
-                    <label class="form-label small text-light-emphasis fw-bold">
-                        Valfri dagsfärsk kontext till AI (skador, bekräftade målvakter, form)
-                    </label>
-                    <textarea class="form-control form-control-sm mb-3"
-                              rows="2"
-                              placeholder="Ex: CBJ saknar ordinarie back, MTL spelar med backup..."
-                              @bind="extraMatchContext"></textarea>
-
-                    <button type="button"
-                            class="btn btn-outline-info w-100 fw-bold"
-                            disabled="@isGeneratingInsight"
-                            @onclick="GenerateMatchInsight">
-                        @(isGeneratingInsight ? "Analyserar matchen..." : "✨ Generera AI-förklaring")
-                    </button>
-
-                    @if (!string.IsNullOrEmpty(insightError))
-                    {
-                        <div class="alert alert-warning mt-3 mb-0 py-2 small">@insightError</div>
-                    }
-
-                    @if (currentInsight is not null)
-                    {
-                        <article class="mt-3 pt-3 border-top border-secondary">
-                            <h6 class="text-info fw-bold mb-2">AI-analys: @currentInsight.Headline</h6>
-                            <ul class="small text-light mb-2">
-                                @foreach (var factor in currentInsight.KeyFactors)
-                                {
-                                    <li>@factor</li>
-                                }
-                            </ul>
-                            <p class="small text-warning mb-0">
-                                <strong>Brasklapp:</strong> @currentInsight.Caveat
-                            </p>
-                        </article>
-                    }
-                </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">
+                    Valfri dagsfärsk kontext till AI (skador, bekräftade målvakter, form)
+                </label>
+                <textarea class="form-control form-control-sm"
+                          rows="2"
+                          placeholder="Ex: CBJ saknar ordinarie back, MTL spelar med backup..."
+                          @bind="extraMatchContext"></textarea>
             </div>
+
+            <button type="button" class="btn-premium-blue w-100 fw-bold py-2 mb-4" @onclick="CalculateMatch">
+                Kör Poisson-analys + AI
+            </button>
+
+            @if (State.CalcResult != null)
+            {
+                double active50 = Math.Max(0.0, 1.0 - State.CalcResult.Push50);
+                double over50NoPush = active50 > 0.001 ? State.CalcResult.Over55 / active50 : 0;
+                double under50NoPush = active50 > 0.001 ? State.CalcResult.Under45 / active50 : 0;
+
+                <div class="text-center mb-3 fs-5">
+                    Simulerat xG:
+                    <strong class="text-primary">@State.CalcResult.ExpectedHomeGoals.ToString("F2")</strong>
+                    –
+                    <strong class="text-primary">@State.CalcResult.ExpectedAwayGoals.ToString("F2")</strong>
+                    <span class="text-muted fs-6 ms-2">(Totalt @((State.CalcResult.ExpectedHomeGoals + State.CalcResult.ExpectedAwayGoals).ToString("F2")) mål)</span>
+                </div>
+
+                <div class="row mt-2">
+                    <div class="col-md-4 mb-3">
+                        <div class="premium-card h-100">
+                            <div class="premium-card-header-blue fw-bold fs-5">Moneyline (Inkl. OT)</div>
+                            <div class="card-body text-center p-4">
+                                <p class="fs-5 mb-2">1: <strong>@((State.CalcResult.HomeMoneyline * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.HomeMoneyline))</p>
+                                <p class="fs-5 mb-2">2: <strong>@((State.CalcResult.AwayMoneyline * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.AwayMoneyline))</p>
+                                <hr />
+                                <small class="text-muted">
+                                    60 min (1X2): @((State.CalcResult.HomeWinReg * 100).ToString("F1"))% / @((State.CalcResult.DrawReg * 100).ToString("F1"))% / @((State.CalcResult.AwayWinReg * 100).ToString("F1"))%
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <div class="premium-card h-100">
+                            <div class="premium-card-header-green fw-bold fs-5">Målmarknad (Inkl. OT)</div>
+                            <div class="card-body text-center p-3">
+                                <p class="small mb-1">Över 4.5: <strong>@((State.CalcResult.Over45 * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.Over45))</p>
+                                <p class="small mb-2">Under 4.5: <strong>@((State.CalcResult.Under45 * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.Under45))</p>
+                                <hr class="my-2" />
+                                <p class="small mb-1">Över 5.0: <strong>@((over50NoPush * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.Over55, State.CalcResult.Push50))</p>
+                                <p class="small mb-1">Under 5.0: <strong>@((under50NoPush * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.Under45, State.CalcResult.Push50))</p>
+                                <small class="text-muted d-block mb-2">Push (exakt 5 mål): @((State.CalcResult.Push50 * 100).ToString("F1"))%</small>
+                                <hr class="my-2" />
+                                <p class="small mb-1">Över 5.5: <strong>@((State.CalcResult.Over55 * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.Over55))</p>
+                                <p class="small mb-2">Under 5.5: <strong>@((State.CalcResult.Under55 * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.Under55))</p>
+                                <hr class="my-2" />
+                                <p class="small mb-1">Över 6.5: <strong>@((State.CalcResult.Over65 * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.Over65))</p>
+                                <p class="small mb-0">Under 6.5: <strong>@((State.CalcResult.Under65 * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.Under65))</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4 mb-3">
+                        <div class="premium-card h-100">
+                            <div class="premium-card-header-blue fw-bold fs-5">Puckline (-1.5)</div>
+                            <div class="card-body text-center p-4">
+                                <p class="fs-5 mb-2">@State.SelectedHomeTeam -1.5:<br /><strong>@((State.CalcResult.HomePucklineMinus15 * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.HomePucklineMinus15))</p>
+                                <p class="fs-5 mb-0">@State.SelectedAwayTeam -1.5:<br /><strong>@((State.CalcResult.AwayPucklineMinus15 * 100).ToString("F1"))%</strong> (@FormatFairOdds(State.CalcResult.AwayPucklineMinus15))</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AI-MATCHFÖRKLARING -->
+                <div class="card bg-dark border border-info-subtle shadow-sm mt-3 mb-4">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                            <span class="text-info fw-bold">✨ AI-matchanalys &amp; speltips</span>
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-info fw-bold"
+                                    disabled="@isGeneratingInsight"
+                                    @onclick="GenerateMatchInsight">
+                                @(isGeneratingInsight ? "Söker & analyserar..." : "Kör om AI-analys")
+                            </button>
+                        </div>
+
+                        @if (isGeneratingInsight)
+                        {
+                            <div class="text-light-emphasis small py-2">
+                                Söker skador, målvakter, B2B och H2H samt granskar Poisson-modellen...
+                            </div>
+                        }
+
+                        @if (!string.IsNullOrEmpty(insightError))
+                        {
+                            <div class="alert alert-warning mt-2 mb-0 py-2 small">@insightError</div>
+                        }
+
+                        @if (currentInsight is not null)
+                        {
+                            var pickText = string.IsNullOrWhiteSpace(currentInsight.Pick) ? "Ingen tydlig pick" : currentInsight.Pick.Trim();
+                            var pickLower = pickText.ToLowerInvariant();
+                            var badgeClass = pickLower.Contains("avstå") || pickLower.Contains("pass") || pickLower.Contains("ingen")
+                                ? "bg-secondary text-light"
+                                : pickLower.Contains("låg") || pickLower.Contains("osäker") || pickLower.Contains("försiktig")
+                                    ? "bg-warning text-dark"
+                                    : "bg-success text-white";
+
+                            <article class="mt-2 pt-3 border-top border-secondary">
+                                <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-2">
+                                    <h6 class="text-info fw-bold mb-0">@currentInsight.Headline</h6>
+                                    <span class="badge @badgeClass fs-6 px-3 py-2 shadow-sm">
+                                        🎯 Speltips: @pickText
+                                    </span>
+                                </div>
+                                <ul class="small text-light mb-2">
+                                    @foreach (var factor in currentInsight.KeyFactors)
+                                    {
+                                        <li>@factor</li>
+                                    }
+                                </ul>
+                                <p class="small text-warning mb-0">
+                                    <strong>Brasklapp:</strong> @currentInsight.Caveat
+                                </p>
+                            </article>
+                        }
+                    </div>
+                </div>
+            }
         }
-
-        <!-- MULTI-SKANNERN -->
-        <hr class="my-5" />
-        <h3 class="mb-4 text-success fw-bold">🎯 Värdespels-Skanner (@GetLeagueLabel())</h3>
-
-        <div class="premium-table-container mb-4">
-            <table class="table table-hover premium-table mb-0 align-middle">
-                <thead>
-                    <tr>
-                        <th>Tid</th>
-                        <th>Hemmalag</th>
-                        <th>Bortalag</th>
-                        <th>Odds 1 (ML)</th>
-                        <th>Odds 2 (ML)</th>
-                        <th>Mållina</th>
-                        <th>Odds Över</th>
-                        <th>Odds Under</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var row in State.ScannerRows)
-                    {
-                        <tr>
-                            <td class="small text-muted text-nowrap">@row.StartTime</td>
-                            <td>
-                                <select class="form-select form-select-sm shadow-sm" @bind="row.HomeTeam">
-                                    <option value="">Välj...</option>
-                                    @foreach (var t in State.Teams.OrderBy(x => x.team))
-                                    {
-                                        <option value="@t.team">@t.team</option>
-                                    }
-                                </select>
-                            </td>
-                            <td>
-                                <select class="form-select form-select-sm shadow-sm" @bind="row.AwayTeam">
-                                    <option value="">Välj...</option>
-                                    @foreach (var t in State.Teams.OrderBy(x => x.team))
-                                    {
-                                        <option value="@t.team">@t.team</option>
-                                    }
-                                </select>
-                            </td>
-                            <td><input type="number" step="0.01" class="form-control form-control-sm shadow-sm" @bind="row.Odds1" /></td>
-                            <td><input type="number" step="0.01" class="form-control form-control-sm shadow-sm" @bind="row.Odds2" /></td>
-                            <td>
-                                <select class="form-select form-select-sm shadow-sm" @bind="row.GoalLine">
-                                    <option value="4.5">4.5</option>
-                                    <option value="5.0">5.0</option>
-                                    <option value="5.5">5.5</option>
-                                    <option value="6.5">6.5</option>
-                                </select>
-                            </td>
-                            <td><input type="number" step="0.01" class="form-control form-control-sm shadow-sm" @bind="row.OddsOver" /></td>
-                            <td><input type="number" step="0.01" class="form-control form-control-sm shadow-sm" @bind="row.OddsUnder" /></td>
-                            <td>
-                                <button type="button" class="btn btn-sm btn-outline-danger fw-bold shadow-sm" @onclick="() => RemoveScannerRow(row)">X</button>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-
-        <div class="d-flex gap-2 mb-5">
-            <button type="button" class="btn btn-secondary shadow-sm" @onclick="AddScannerRow">+ Lägg till match</button>
-            <button type="button" class="btn-premium-success fw-bold px-4 py-2" @onclick="RunScanner">Skanna efter Värdespel</button>
-        </div>
     }
 </div>
 
 @code {
+    private enum HockeyTab { ValueBets, MatchAnalysis }
+    private HockeyTab activeTab = HockeyTab.ValueBets;
+
     private HockeyPageState State => AppState.Hockey;
 
     private bool isLoading;
@@ -386,6 +440,7 @@
     private string? insightError;
     private string? extraMatchContext;
     private MatchInsightResponse? currentInsight;
+    private int insightRequestVersion;
 
     private string GetLeagueLabel() => State.SelectedLeague switch
     {
@@ -423,9 +478,11 @@
 
     private void ClearSavedState()
     {
+        insightRequestVersion++;
         State.Clear();
         currentInsight = null;
         insightError = null;
+        isGeneratingInsight = false;
         for (int i = 0; i < 3; i++) AddScannerRow();
     }
 
@@ -434,7 +491,9 @@
         var file = e.File;
         if (file == null) return;
 
+        insightRequestVersion++;
         isLoading = true;
+        isGeneratingInsight = false;
         State.OddsError = null;
         State.UnmatchedTeams.Clear();
         State.HasRunScanner = false;
@@ -567,6 +626,9 @@
                 home, away, State.LeagueAverages,
                 State.HomeGoalieFactor, State.AwayGoalieFactor,
                 State.HomeBackToBack, State.AwayBackToBack);
+
+            // Visa Poisson-siffrorna direkt och starta AI-analysen i bakgrunden
+            _ = GenerateMatchInsight();
         }
     }
 
@@ -693,8 +755,10 @@
             return;
         }
 
+        int requestVersion = ++insightRequestVersion;
         isGeneratingInsight = true;
         insightError = null;
+        await InvokeAsync(StateHasChanged);
 
         try
         {
@@ -719,6 +783,9 @@
             );
 
             var result = await InsightService.GetInsightAsync(request);
+            if (requestVersion != insightRequestVersion)
+                return;
+
             if (result.IsSuccess && result.Insight is not null)
             {
                 currentInsight = result.Insight;
@@ -728,9 +795,17 @@
                 insightError = result.ErrorMessage ?? "Kunde inte hämta AI-förklaring.";
             }
         }
+        catch (Exception ex)
+        {
+            if (requestVersion == insightRequestVersion)
+                insightError = $"Kunde inte hämta AI-analys: {ex.Message}";
+        }
         finally
         {
-            isGeneratingInsight = false;
+            if (requestVersion == insightRequestVersion)
+                isGeneratingInsight = false;
+
+            await InvokeAsync(StateHasChanged);
         }
     }
 }

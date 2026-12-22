@@ -1,0 +1,63 @@
+﻿@using BetterValue.Models
+
+<div class="card bg-dark border border-info-subtle shadow-sm mt-3 mb-4">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <span class="text-info fw-bold">✨ AI-matchanalys &amp; speltips</span>
+            <button type="button"
+                    class="btn btn-sm btn-outline-info fw-bold"
+                    disabled="@IsLoading"
+                    @onclick="OnRegenerate">
+                @(IsLoading ? "Söker & analyserar..." : "Kör om AI-analys")
+            </button>
+        </div>
+
+        @if (IsLoading)
+        {
+            <div class="text-light-emphasis small py-2">
+                Söker dagsfärsk statistik, skador, form och H2H samt granskar modellen...
+            </div>
+        }
+
+        @if (!string.IsNullOrEmpty(ErrorMessage))
+        {
+            <div class="alert alert-warning mt-2 mb-0 py-2 small">@ErrorMessage</div>
+        }
+
+        @if (Insight is not null)
+        {
+            var pickText = string.IsNullOrWhiteSpace(Insight.Pick) ? "Ingen tydlig pick" : Insight.Pick.Trim();
+            var pickLower = pickText.ToLowerInvariant();
+            var badgeClass = pickLower.Contains("avstå") || pickLower.Contains("pass") || pickLower.Contains("ingen")
+                ? "bg-secondary text-light"
+                : pickLower.Contains("låg") || pickLower.Contains("osäker") || pickLower.Contains("försiktig")
+                    ? "bg-warning text-dark"
+                    : "bg-success text-white";
+
+            <article class="mt-2 pt-3 border-top border-secondary">
+                <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-2">
+                    <h6 class="text-info fw-bold mb-0">@Insight.Headline</h6>
+                    <span class="badge @badgeClass fs-6 px-3 py-2 shadow-sm">
+                        🎯 Speltips: @pickText
+                    </span>
+                </div>
+                <ul class="small text-light mb-2">
+                    @foreach (var factor in Insight.KeyFactors)
+                    {
+                        <li>@factor</li>
+                    }
+                </ul>
+                <p class="small text-warning mb-0">
+                    <strong>Brasklapp:</strong> @Insight.Caveat
+                </p>
+            </article>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public MatchInsightResponse? Insight { get; set; }
+    [Parameter] public bool IsLoading { get; set; }
+    [Parameter] public string? ErrorMessage { get; set; }
+    [Parameter] public EventCallback OnRegenerate { get; set; }
+}
