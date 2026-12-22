@@ -38,6 +38,8 @@ namespace BetterValue
                 return new MatchInsightService(http);
             });
 
+            builder.Services.AddTransient<MatchInsightSession>();
+
 
             await builder.Build().RunAsync();
         }

@@ -6,7 +6,7 @@
 @inject OddsApiService OddsApi
 @inject AppStateService AppState
 @inject IJSRuntime JS
-@inject MatchInsightService InsightService
+@inject MatchInsightSession InsightSession
 
 <PageTitle>OddsAnalytics - Hockey</PageTitle>
 
@@ -367,60 +367,10 @@
                 </div>
 
                 <!-- AI-MATCHFÖRKLARING -->
-                <div class="card bg-dark border border-info-subtle shadow-sm mt-3 mb-4">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-                            <span class="text-info fw-bold">✨ AI-matchanalys &amp; speltips</span>
-                            <button type="button"
-                                    class="btn btn-sm btn-outline-info fw-bold"
-                                    disabled="@isGeneratingInsight"
-                                    @onclick="GenerateMatchInsight">
-                                @(isGeneratingInsight ? "Söker & analyserar..." : "Kör om AI-analys")
-                            </button>
-                        </div>
-
-                        @if (isGeneratingInsight)
-                        {
-                            <div class="text-light-emphasis small py-2">
-                                Söker skador, målvakter, B2B och H2H samt granskar Poisson-modellen...
-                            </div>
-                        }
-
-                        @if (!string.IsNullOrEmpty(insightError))
-                        {
-                            <div class="alert alert-warning mt-2 mb-0 py-2 small">@insightError</div>
-                        }
-
-                        @if (currentInsight is not null)
-                        {
-                            var pickText = string.IsNullOrWhiteSpace(currentInsight.Pick) ? "Ingen tydlig pick" : currentInsight.Pick.Trim();
-                            var pickLower = pickText.ToLowerInvariant();
-                            var badgeClass = pickLower.Contains("avstå") || pickLower.Contains("pass") || pickLower.Contains("ingen")
-                                ? "bg-secondary text-light"
-                                : pickLower.Contains("låg") || pickLower.Contains("osäker") || pickLower.Contains("försiktig")
-                                    ? "bg-warning text-dark"
-                                    : "bg-success text-white";
-
-                            <article class="mt-2 pt-3 border-top border-secondary">
-                                <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-2">
-                                    <h6 class="text-info fw-bold mb-0">@currentInsight.Headline</h6>
-                                    <span class="badge @badgeClass fs-6 px-3 py-2 shadow-sm">
-                                        🎯 Speltips: @pickText
-                                    </span>
-                                </div>
-                                <ul class="small text-light mb-2">
-                                    @foreach (var factor in currentInsight.KeyFactors)
-                                    {
-                                        <li>@factor</li>
-                                    }
-                                </ul>
-                                <p class="small text-warning mb-0">
-                                    <strong>Brasklapp:</strong> @currentInsight.Caveat
-                                </p>
-                            </article>
-                        }
-                    </div>
-                </div>
+                <MatchInsightCard Insight="@InsightSession.Insight"
+                                  IsLoading="@InsightSession.IsLoading"
+                                  ErrorMessage="@InsightSession.ErrorMessage"
+                                  OnRegenerate="GenerateMatchInsight" />
             }
         }
     }
@@ -435,12 +385,9 @@
     private bool isLoading;
     private bool isFetchingOdds;
     private string oddsApiKey = "";
-
-    private bool isGeneratingInsight;
-    private string? insightError;
     private string? extraMatchContext;
-    private MatchInsightResponse? currentInsight;
-    private int insightRequestVersion;
+
+
 
     private string GetLeagueLabel() => State.SelectedLeague switch
     {
@@ -478,11 +425,8 @@
 
     private void ClearSavedState()
     {
-        insightRequestVersion++;
+        InsightSession.Reset();
         State.Clear();
-        currentInsight = null;
-        insightError = null;
-        isGeneratingInsight = false;
         for (int i = 0; i < 3; i++) AddScannerRow();
     }
 
@@ -491,15 +435,12 @@
         var file = e.File;
         if (file == null) return;
 
-        insightRequestVersion++;
+        InsightSession.Reset();
         isLoading = true;
-        isGeneratingInsight = false;
         State.OddsError = null;
         State.UnmatchedTeams.Clear();
         State.HasRunScanner = false;
         State.ScannedResults.Clear();
-        currentInsight = null;
-        insightError = null;
 
         try
         {
@@ -620,8 +561,7 @@
         var away = State.Teams.FirstOrDefault(t => t.team.Equals(State.SelectedAwayTeam, StringComparison.OrdinalIgnoreCase));
         if (home != null && away != null)
         {
-            currentInsight = null;
-            insightError = null;
+            InsightSession.Reset();
             State.CalcResult = PoissonService.CalculateProbabilities(
                 home, away, State.LeagueAverages,
                 State.HomeGoalieFactor, State.AwayGoalieFactor,
@@ -751,61 +691,21 @@
     {
         if (State.CalcResult is null)
         {
-            insightError = "Kör Poisson-analys först.";
+            InsightSession.Reset();
             return;
         }
 
-        int requestVersion = ++insightRequestVersion;
-        isGeneratingInsight = true;
-        insightError = null;
-        await InvokeAsync(StateHasChanged);
+        var request = MatchInsightRequestFactory.ForHockey(
+            GetLeagueLabel(),
+            State.SelectedHomeTeam,
+            State.SelectedAwayTeam,
+            State.CalcResult,
+            State.HomeBackToBack,
+            State.AwayBackToBack,
+            GetGoalieLabel(State.HomeGoalieFactor),
+            GetGoalieLabel(State.AwayGoalieFactor),
+            extraMatchContext);
 
-        try
-        {
-            var calc = State.CalcResult;
-            var request = new MatchInsightRequest(
-                Sport: GetLeagueLabel(),
-                HomeTeam: State.SelectedHomeTeam,
-                AwayTeam: State.SelectedAwayTeam,
-                ExpectedHomeGoals: calc.ExpectedHomeGoals,
-                ExpectedAwayGoals: calc.ExpectedAwayGoals,
-                HomeMoneylineProb: calc.HomeMoneyline,
-                AwayMoneylineProb: calc.AwayMoneyline,
-                Over55Prob: calc.Over55,
-                Under55Prob: calc.Under55,
-                HomePucklineMinus15Prob: calc.HomePucklineMinus15,
-                AwayPucklineMinus15Prob: calc.AwayPucklineMinus15,
-                HomeBackToBack: State.HomeBackToBack,
-                AwayBackToBack: State.AwayBackToBack,
-                HomeGoalieAdjustment: GetGoalieLabel(State.HomeGoalieFactor),
-                AwayGoalieAdjustment: GetGoalieLabel(State.AwayGoalieFactor),
-                ExtraContext: string.IsNullOrWhiteSpace(extraMatchContext) ? null : extraMatchContext.Trim()
-            );
-
-            var result = await InsightService.GetInsightAsync(request);
-            if (requestVersion != insightRequestVersion)
-                return;
-
-            if (result.IsSuccess && result.Insight is not null)
-            {
-                currentInsight = result.Insight;
-            }
-            else
-            {
-                insightError = result.ErrorMessage ?? "Kunde inte hämta AI-förklaring.";
-            }
-        }
-        catch (Exception ex)
-        {
-            if (requestVersion == insightRequestVersion)
-                insightError = $"Kunde inte hämta AI-analys: {ex.Message}";
-        }
-        finally
-        {
-            if (requestVersion == insightRequestVersion)
-                isGeneratingInsight = false;
-
-            await InvokeAsync(StateHasChanged);
-        }
+        await InsightSession.RunAsync(request, () => InvokeAsync(StateHasChanged));
     }
 }
