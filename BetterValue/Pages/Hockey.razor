@@ -6,6 +6,7 @@
 @inject OddsApiService OddsApi
 @inject AppStateService AppState
 @inject IJSRuntime JS
+@inject MatchInsightService InsightService
 
 <PageTitle>OddsAnalytics - Hockey</PageTitle>
 
@@ -49,7 +50,8 @@
                     </select>
                 </div>
                 <div class="col-md-3">
-                    <button class="btn btn-sm btn-primary fw-bold w-100 shadow-sm"
+                    <button type="button"
+                            class="btn btn-sm btn-primary fw-bold w-100 shadow-sm"
                             disabled="@(isFetchingOdds || !State.Teams.Any() || string.IsNullOrWhiteSpace(oddsApiKey))"
                             @onclick="FetchAndScanNhlOddsAsync">
                         @(isFetchingOdds ? "Hämtar odds..." : $"🔄 Skanna {GetLeagueLabel()}-odds")
@@ -102,7 +104,7 @@
                     </span>
                 }
             </div>
-            <button class="btn btn-sm btn-outline-danger" @onclick="ClearSavedState">Rensa data</button>
+            <button type="button" class="btn btn-sm btn-outline-danger" @onclick="ClearSavedState">Rensa data</button>
         </div>
 
         <!-- HITTADE VÄRDESPEL VISAS DIREKT HÖGST UPP NÄR SKANNERN KÖRTS -->
@@ -160,7 +162,6 @@
                     }
                 </select>
                 <div class="d-flex gap-3 align-items-center">
-                    <!-- Hemmalag -->
                     <select class="form-select form-select-sm w-auto"
                             value="@GetGoalieKey(State.HomeGoalieFactor)"
                             @onchange="e => State.HomeGoalieFactor = ParseGoalieFactor(e.Value?.ToString())">
@@ -185,7 +186,6 @@
                     }
                 </select>
                 <div class="d-flex gap-3 align-items-center">
-                    <!-- Bortalag -->
                     <select class="form-select form-select-sm w-auto"
                             value="@GetGoalieKey(State.AwayGoalieFactor)"
                             @onchange="e => State.AwayGoalieFactor = ParseGoalieFactor(e.Value?.ToString())">
@@ -201,7 +201,7 @@
             </div>
         </div>
 
-        <button class="btn-premium-blue w-100 fw-bold py-2 mb-4" @onclick="CalculateMatch">Kör Poisson-analys</button>
+        <button type="button" class="btn-premium-blue w-100 fw-bold py-2 mb-4" @onclick="CalculateMatch">Kör Poisson-analys</button>
 
         @if (State.CalcResult != null)
         {
@@ -262,6 +262,47 @@
                     </div>
                 </div>
             </div>
+
+            <!-- AI-MATCHFÖRKLARING (ON-DEMAND) -->
+            <div class="card bg-dark border border-info-subtle shadow-sm mt-3 mb-4">
+                <div class="card-body">
+                    <label class="form-label small text-light-emphasis fw-bold">
+                        Valfri dagsfärsk kontext till AI (skador, bekräftade målvakter, form)
+                    </label>
+                    <textarea class="form-control form-control-sm mb-3"
+                              rows="2"
+                              placeholder="Ex: CBJ saknar ordinarie back, MTL spelar med backup..."
+                              @bind="extraMatchContext"></textarea>
+
+                    <button type="button"
+                            class="btn btn-outline-info w-100 fw-bold"
+                            disabled="@isGeneratingInsight"
+                            @onclick="GenerateMatchInsight">
+                        @(isGeneratingInsight ? "Analyserar matchen..." : "✨ Generera AI-förklaring")
+                    </button>
+
+                    @if (!string.IsNullOrEmpty(insightError))
+                    {
+                        <div class="alert alert-warning mt-3 mb-0 py-2 small">@insightError</div>
+                    }
+
+                    @if (currentInsight is not null)
+                    {
+                        <article class="mt-3 pt-3 border-top border-secondary">
+                            <h6 class="text-info fw-bold mb-2">AI-analys: @currentInsight.Headline</h6>
+                            <ul class="small text-light mb-2">
+                                @foreach (var factor in currentInsight.KeyFactors)
+                                {
+                                    <li>@factor</li>
+                                }
+                            </ul>
+                            <p class="small text-warning mb-0">
+                                <strong>Brasklapp:</strong> @currentInsight.Caveat
+                            </p>
+                        </article>
+                    }
+                </div>
+            </div>
         }
 
         <!-- MULTI-SKANNERN -->
@@ -319,7 +360,7 @@
                             <td><input type="number" step="0.01" class="form-control form-control-sm shadow-sm" @bind="row.OddsOver" /></td>
                             <td><input type="number" step="0.01" class="form-control form-control-sm shadow-sm" @bind="row.OddsUnder" /></td>
                             <td>
-                                <button class="btn btn-sm btn-outline-danger fw-bold shadow-sm" @onclick="() => RemoveScannerRow(row)">X</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger fw-bold shadow-sm" @onclick="() => RemoveScannerRow(row)">X</button>
                             </td>
                         </tr>
                     }
@@ -328,8 +369,8 @@
         </div>
 
         <div class="d-flex gap-2 mb-5">
-            <button class="btn btn-secondary shadow-sm" @onclick="AddScannerRow">+ Lägg till match</button>
-            <button class="btn-premium-success fw-bold px-4 py-2" @onclick="RunScanner">Skanna efter Värdespel</button>
+            <button type="button" class="btn btn-secondary shadow-sm" @onclick="AddScannerRow">+ Lägg till match</button>
+            <button type="button" class="btn-premium-success fw-bold px-4 py-2" @onclick="RunScanner">Skanna efter Värdespel</button>
         </div>
     }
 </div>
@@ -340,6 +381,11 @@
     private bool isLoading;
     private bool isFetchingOdds;
     private string oddsApiKey = "";
+
+    private bool isGeneratingInsight;
+    private string? insightError;
+    private string? extraMatchContext;
+    private MatchInsightResponse? currentInsight;
 
     private string GetLeagueLabel() => State.SelectedLeague switch
     {
@@ -378,6 +424,8 @@
     private void ClearSavedState()
     {
         State.Clear();
+        currentInsight = null;
+        insightError = null;
         for (int i = 0; i < 3; i++) AddScannerRow();
     }
 
@@ -391,6 +439,8 @@
         State.UnmatchedTeams.Clear();
         State.HasRunScanner = false;
         State.ScannedResults.Clear();
+        currentInsight = null;
+        insightError = null;
 
         try
         {
@@ -511,6 +561,8 @@
         var away = State.Teams.FirstOrDefault(t => t.team.Equals(State.SelectedAwayTeam, StringComparison.OrdinalIgnoreCase));
         if (home != null && away != null)
         {
+            currentInsight = null;
+            insightError = null;
             State.CalcResult = PoissonService.CalculateProbabilities(
                 home, away, State.LeagueAverages,
                 State.HomeGoalieFactor, State.AwayGoalieFactor,
@@ -559,7 +611,6 @@
                 double displayUnderProb = activeProb > 0.001 ? underProb / activeProb : 0;
                 string pushNote = pushProb > 0.001 ? $" (återbet. {pushProb * 100:F0}%)" : "";
 
-                // 2-vägs Moneyline (inkl. OT)
                 if (row.Odds1 > 1.0)
                 {
                     double ev1 = (probs.HomeMoneyline * row.Odds1) - 1;
@@ -573,7 +624,6 @@
                         State.ScannedResults.Add(new HockeyScannerResult(startTime, matchName, xgText, "2 (ML)", ev2, probs.AwayMoneyline, row.Odds2, FormatBookie(row.AwayBookie)));
                 }
 
-                // 3-vägs 60 min (1X2)
                 if (row.Reg1Odds > 1.0)
                 {
                     double evR1 = (probs.HomeWinReg * row.Reg1Odds) - 1;
@@ -593,7 +643,6 @@
                         State.ScannedResults.Add(new HockeyScannerResult(startTime, matchName, xgText, "2 (60 min)", evR2, probs.AwayWinReg, row.Reg2Odds, FormatBookie(row.Reg2Bookie)));
                 }
 
-                // Över/Under (inkl. push-hantering för 5.0)
                 if (row.OddsOver > 1.0)
                 {
                     double evO = (overProb * row.OddsOver) - activeProb;
@@ -622,10 +671,66 @@
         _ => "normal"
     };
 
+    private static string GetGoalieLabel(double factor) => factor switch
+    {
+        < 0.98 => "Topp / 1:a (-7%)",
+        > 1.02 => "Backup (+10%)",
+        _ => "Normal (0%)"
+    };
+
     private static double ParseGoalieFactor(string? key) => key switch
     {
         "top" => 0.93,
         "backup" => 1.10,
         _ => 1.0
     };
+
+    private async Task GenerateMatchInsight()
+    {
+        if (State.CalcResult is null)
+        {
+            insightError = "Kör Poisson-analys först.";
+            return;
+        }
+
+        isGeneratingInsight = true;
+        insightError = null;
+
+        try
+        {
+            var calc = State.CalcResult;
+            var request = new MatchInsightRequest(
+                Sport: GetLeagueLabel(),
+                HomeTeam: State.SelectedHomeTeam,
+                AwayTeam: State.SelectedAwayTeam,
+                ExpectedHomeGoals: calc.ExpectedHomeGoals,
+                ExpectedAwayGoals: calc.ExpectedAwayGoals,
+                HomeMoneylineProb: calc.HomeMoneyline,
+                AwayMoneylineProb: calc.AwayMoneyline,
+                Over55Prob: calc.Over55,
+                Under55Prob: calc.Under55,
+                HomePucklineMinus15Prob: calc.HomePucklineMinus15,
+                AwayPucklineMinus15Prob: calc.AwayPucklineMinus15,
+                HomeBackToBack: State.HomeBackToBack,
+                AwayBackToBack: State.AwayBackToBack,
+                HomeGoalieAdjustment: GetGoalieLabel(State.HomeGoalieFactor),
+                AwayGoalieAdjustment: GetGoalieLabel(State.AwayGoalieFactor),
+                ExtraContext: string.IsNullOrWhiteSpace(extraMatchContext) ? null : extraMatchContext.Trim()
+            );
+
+            var result = await InsightService.GetInsightAsync(request);
+            if (result.IsSuccess && result.Insight is not null)
+            {
+                currentInsight = result.Insight;
+            }
+            else
+            {
+                insightError = result.ErrorMessage ?? "Kunde inte hämta AI-förklaring.";
+            }
+        }
+        finally
+        {
+            isGeneratingInsight = false;
+        }
+    }
 }

@@ -27,6 +27,16 @@ namespace BetterValue
             builder.Services.AddScoped<TennisMarkovService>();
             builder.Services.AddScoped<OddsApiService>();
             builder.Services.AddScoped<AppStateService>();
+            
+
+            builder.Services.AddScoped(sp =>
+            {
+                var http = new HttpClient
+                {
+                    BaseAddress = new Uri("https://bettervalue-insight-worker.robinwetterstrom.workers.dev/")
+                };
+                return new MatchInsightService(http);
+            });
 
 
             await builder.Build().RunAsync();
