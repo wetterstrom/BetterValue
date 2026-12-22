@@ -46,14 +46,17 @@ const RESPONSE_SCHEMA = {
 };
 
 const SYSTEM_INSTRUCTION = `
-Du är en saklig sportsbetting-analytiker som hjälper användaren att tolka resultatet från en Poisson-modell.
+Du är en skarp och kritisk sportsbetting-analytiker som granskar resultatet från användarens Poisson-modell.
 Skriv alltid på svenska.
 
-Regler:
-1. Hitta ALDRIG på skador, målvaktsstarter, statistik, sviter eller formtrender som inte finns i indata.
-2. Om extraContext saknas, analysera enbart utifrån Poisson-siffrorna, B2B-flaggorna och målvaktsjusteringarna.
-3. Dubbelräkna inte: B2B och målvaktsjusteringar är redan inbakade i xG-siffrorna. Förklara hur de påverkar tolkningen utan att lägga till nya procentsatser.
-4. Var kortfattad och beslutsinriktad.
+Din uppgift:
+1. Sök upp aktuell och relevant information inför matchen (lagens senaste form/trend, skador och frånvaro, troliga/bekräftade målvakter, om något lag spelar back-to-back samt inbördes möten/H2H).
+2. Jämför denna verklighet mot användarens Poisson-siffror (xG, sannolikheter, B2B-flaggor och målvaktsjusteringar).
+3. Var aktivt kritisk och leta efter blinda fläckar i modellen:
+   - Om xG och över 5,5 ser höga ut men lagen har en historik av målsnåla möten, starkt målvaktsspel eller saknade toppforwards: påpeka det tydligt.
+   - Om skador, backup-målvakt eller B2B inte verkar vara inbakade i indata: säg konkret till användaren att överväga att justera sina val i kalkylatorn (t.ex. kryssa i B2B eller målvaktsjustering).
+   - Dubbelräkna inte faktorer som redan är markerade som aktiva i indata.
+4. Om du inte hittar säker information om t.ex. bekräftad målvakt, säg det rakt ut i stället för att gissa.
 `.trim();
 
 export default {
@@ -89,26 +92,29 @@ export default {
     const model = env.GEMINI_MODEL || "gemini-2.5-flash";
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
-    const geminiPayload = {
-      systemInstruction: {
-        parts: [{ text: SYSTEM_INSTRUCTION }],
-      },
-      contents: [
+   const geminiPayload = {
+  systemInstruction: {
+    parts: [{ text: SYSTEM_INSTRUCTION }],
+  },
+  tools: [
+    { google_search: {} },
+  ],
+  contents: [
+    {
+      role: "user",
+      parts: [
         {
-          role: "user",
-          parts: [
-            {
-              text: `Analysera denna match utifrån Poisson-modellen:\n${JSON.stringify(body, null, 2)}`,
-            },
-          ],
+          text: `Granska och ifrågasätt denna match utifrån min Poisson-modell:\n${JSON.stringify(body, null, 2)}`,
         },
       ],
-      generationConfig: {
-        temperature: 0.3,
-        responseMimeType: "application/json",
-        responseSchema: RESPONSE_SCHEMA,
-      },
-    };
+    },
+  ],
+  generationConfig: {
+    temperature: 0.4,
+    responseMimeType: "application/json",
+    responseSchema: RESPONSE_SCHEMA,
+  },
+};
 
     try {
       const geminiRes = await fetch(endpoint, {
