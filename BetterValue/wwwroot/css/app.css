@@ -1,11 +1,13 @@
+/* Baslayout */
 body {
     font-family: 'Inter', sans-serif;
     background-color: #f8fafc;
+    margin: 0;
 }
 
 .page {
     display: flex;
-    flex-direction: column; /* Detta är nyckeln! Tvingar top-to-bottom */
+    flex-direction: column;
     min-height: 100vh;
 }
 
@@ -19,8 +21,22 @@ main {
     padding-top: 2rem;
 }
 
-/* Ta bort allt gammalt som har med .sidebar eller @media (min-width: 641px) .page att göra */
+code {
+    color: #c02d76;
+}
 
+.form-floating > .form-control-plaintext::placeholder,
+.form-floating > .form-control::placeholder {
+    color: var(--bs-secondary-color);
+    text-align: end;
+}
+
+.form-floating > .form-control-plaintext:focus::placeholder,
+.form-floating > .form-control:focus::placeholder {
+    text-align: start;
+}
+
+/* Blazor-fel och laddning */
 #blazor-error-ui {
     color-scheme: light only;
     background: lightyellow;
@@ -43,13 +59,13 @@ main {
     }
 
 .blazor-error-boundary {
-    background: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTYiIGhlaWdodD0iNDkiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIG92ZXJmbG93PSJoaWRkZW4iPjxkZWZzPjxjbGlwUGF0aCBpZD0iY2xpcDAiPjxyZWN0IHg9IjIzNSIgeT0iNTEiIHdpZHRoPSI1NiIgaGVpZ2h0PSI0OSIvPjwvY2xpcFBhdGg+PC9kZWZzPjxnIGNsaXAtcGF0aD0idXJsKCNjbGlwMCkiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0yMzUgLTUxKSI+PHBhdGggZD0iTTI2My41MDYgNTFDMjY0LjcxNyA1MSAyNjUuODEzIDUxLjQ4MzcgMjY2LjYwNiA1Mi4yNjU4TDI2Ny4wNTIgNTIuNzk4NyAyNjcuNTM5IDUzLjYyODMgMjkwLjE4NSA5Mi4xODMxIDI5MC41NDUgOTIuNzk1IDI5MC42NTYgOTIuOTk2QzI5MC44NzcgOTMuNTEzIDI5MSA5NC4wODE1IDI5MSA5NC42NzgyIDI5MSA5Ny4wNjUxIDI4OS4wMzggOTkgMjg2LjYxNyA5OUwyNDAuMzgzIDk5QzIzNy45NjMgOTkgMjM2IDk3LjA2NTEgMjM2IDk0LjY3ODIgMjM2IDk0LjM3OTkgMjM2LjAzMSA5NC4wODg2IDIzNi4wODkgOTMuODA3MkwyMzYuMzM4IDkzLjAxNjIgMjM2Ljg1OCA5Mi4xMzE0IDI1OS40NzMgNTMuNjI5NCAyNTkuOTYxIDUyLjc5ODUgMjYwLjQwNyA1Mi4yNjU4QzI2MS4yIDUxLjQ4MzcgMjYyLjI5NiA1MSAyNjMuNTA2IDUxWk0yNjMuNTg2IDY2LjAxODNDMjYwLjczNyA2Ni4wMTgzIDI1OS4zMTMgNjcuMTI0NSAyNTkuMzEzIDY5LjMzNyAyNTkuMzEzIDY5LjYxMDIgMjU5LjMzMiA2OS44NjA4IDI1OS4zNzEgNzAuMDg4N0wyNjEuNzk1IDg0LjAxNjEgMjY1LjM4IDg0LjAxNjEgMjY3LjgyMSA2OS43NDc1QzI2Ny44NiA2OS43MzA5IDI2Ny44NzkgNjkuNTg3NyAyNjcuODc5IDY5LjMxNzkgMjY3Ljg3OSA2Ny4xMTgyIDI2Ni40NDggNjYuMDE4MyAyNjMuNTg2IDY2LjAxODNaTTI2My41NzYgODYuMDU0N0MyNjEuMDQ5IDg2LjA1NDcgMjU5Ljc4NiA4Ny4zMDA1IDI1OS43ODYgODkuNzkyMSAyNTkuNzg2IDkyLjI4MzcgMjYxLjA0OSA5My41Mjk1IDI2My41NzYgOTMuNTI5NSAyNjYuMTE2IDkzLjUyOTUgMjY3LjM4NyA5Mi4yODM3IDI2Ny4zODcgODkuNzkyMSAyNjcuMzg3IDg3LjMwMDUgMjY2LjExNiA4Ni4wNTQ3IDI2My41NzYgODYuMDU0N1oiIGZpbGw9IiNGRkU1MDAiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvZz48L3N2Zz4=) no-repeat 1rem/1.8rem, #b32121;
+    background: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTYiIGhlaWdodD0iNDkiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIG92ZXJmbG93PSJoaWRkZW4iPjxkZWZzPjxjbGlwUGF0aCBpZD0iY2xpcDAiPjxyZWN0IHg9IjIzNSIgeT0iNTEiIHdpZHRoPSI1NiIgaGVpZ2h0PSI0OSIvPjwvY2xpcFBhdGg+PC9kZWZzPjxnIGNsaXAtcGF0aD0idXJsKCNjbGlwMCkiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0yMzUgLTUxKSI+PHBhdGggZD0iTTI2My41MDYgNTFDMjY0LjcxNyA1MSAyNjUuODEzIDUxLjQ4MzcgMjY2LjYwNiA1Mi4yNjU4TDI2Ny4wNTIgNTIuNzk4NyAyNjcuNTM5IDUzLjYyODMgMjkwLjE4NSA5Mi4xODMxIDI5MC41NDUgOTIuNzk1IDI5MC42NTYgOTIuOTk2QzI5MC44NzcgOTMuNTEzIDI5MSA5NC4wODE1IDI5MSA5NC42NzgyIDI5MSA5Ny4wNjUxIDI4OS4wMzggOTkgMjg2LjYxNyA5OUwyNDAuMzgzIDk5QzIzNy45NjMgOTkgMjM2IDk3LjA2NTEgMjM2IDk0LjY3ODIgMjM2IDk0LjM3OTkgMjM2LjAzMSA5NC4wODg2IDIzNi4wODkgOTMuODA3MkwyMzYuMzM4IDkzLjAxNjIgMjM2Ljg1OCA5Mi4xMzE0IDI1OS40NzMINzMuNjI5NCAyNTkuOTYxIDUyLjc5ODUgMjYwLjQwNyA1Mi4yNjU4QzI2MS4yIDUxLjQ4MzcgMjYyLjI5NiA1MSAyNjMuNTA2IDUxWk0yNjMuNTg2IDY2LjAxODNDMjYwLjczNyA2Ni4wMTgzIDI1OS4zMTMgNjcuMTI0NSAyNTkuMzEzIDY5LjMzNyAyNTkuMzEzIDY5LjYxMDIgMjU5LjMzMiA2OS44NjA4IDI1OS4zNzEgNzAuMDg4N0wyNjEuNzk1IDg0LjAxNjEgMjY1LjM4IDg0LjAxNjEgMjY3LjgyMSA2OS43NDc1QzI2Ny44NiA2OS43MzA5IDI2Ny44NzkgNjkuNTg3NyAyNjcuODc5IDY5LjMxNzkgMjY3Ljg3OSA2Ny4xMTgyIDI2Ni40NDggNjYuMDE4MyAyNjMuNTg2IDY2LjAxODNaTTI2My41NzYgODYuMDU0N0MyNjEuMDQ5IDg2LjA1NDcgMjU5Ljc4NiA4Ny4zMDA1IDI1OS43ODYgODkuNzkyMSAyNTkuNzg2IDkyLjI4MzcgMjYxLjA0OSA5My41Mjk1IDI2My41NzYgOTMuNTI5NSAyNjYuMTE2IDkzLjUyOTUgMjY3LjM4NyA5Mi4yODM3IDI2Ny4zODcgODkuNzkyMSAyNjcuMzg3IDg3LjMwMDUgMjY2LjExNiA4Ni4wNTQ3IDI2My41NzYgODYuMDU0N1oiIGZpbGw9IiNGRkU1MDAiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvZz48L3N2Zz4=) no-repeat 1rem/1.8rem, #b32121;
     padding: 1rem 1rem 1rem 3.7rem;
     color: white;
 }
 
     .blazor-error-boundary::after {
-        content: "An error has occurred."
+        content: "An error has occurred.";
     }
 
 .loading-progress {
@@ -58,7 +74,7 @@ main {
     width: 8rem;
     height: 8rem;
     inset: 20vh 0 auto 0;
-    margin: 0 auto 0 auto;
+    margin: 0 auto;
 }
 
     .loading-progress circle {
@@ -86,26 +102,14 @@ main {
         content: var(--blazor-load-percentage-text, "Loading");
     }
 
-code {
-    color: #c02d76;
-}
-
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
-    color: var(--bs-secondary-color);
-    text-align: end;
-}
-
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
-    text-align: start;
-}
-/* Bakgrundsbild över hela ytan – aktiv bara när Home.razor visas */
-html:has(.home-hero-page) {
+/* Startsida (Home.razor) */
+html:has(.home-hero-page),
+body:has(.home-hero-page) {
     background-color: #08101c;
 }
 
 body:has(.home-hero-page) {
     min-height: 100vh;
-    background-color: #08101c;
     background-image: linear-gradient(rgba(8, 16, 28, 0.48), rgba(8, 16, 28, 0.72)), url('../images/sports_bg.jpg');
     background-size: cover;
     background-position: center;
@@ -113,7 +117,6 @@ body:has(.home-hero-page) {
     background-attachment: fixed;
 }
 
-    /* Gör eventuella vita wrapper-ytor från MainLayout genomskinliga på startsidan */
     body:has(.home-hero-page) .page,
     body:has(.home-hero-page) main,
     body:has(.home-hero-page) article,
@@ -121,7 +124,6 @@ body:has(.home-hero-page) {
         background: transparent !important;
     }
 
-/* Vit text bara på rubrik och undertext som ligger direkt mot bilden */
 .home-hero-header h1 {
     color: #ffffff !important;
     text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
@@ -130,31 +132,29 @@ body:has(.home-hero-page) {
 .home-hero-header p,
 .home-hero-header .text-muted,
 .home-hero-header .text-secondary {
-    color: rgba(255, 255, 255, 0.90) !important;
+    color: rgba(255, 255, 255, 0.9) !important;
     text-shadow: 0 1px 8px rgba(0, 0, 0, 0.65);
 }
 
-/* Tydligare lyft för korten mot den mörka bakgrunden */
 .home-hero-page .card {
     background-color: rgba(255, 255, 255, 0.96);
     border: none;
     box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
 }
 
-/* Mörkt tema för Fotboll, Hockey och Tennis (lämnar startsidan orörd) */
-html:not(:has(.home-hero-page)) {
+/* Mörkt tema för sportsidor */
+html:not(:has(.home-hero-page)),
+body:not(:has(.home-hero-page)) {
     background-color: #0b1424;
 }
 
 body:not(:has(.home-hero-page)) {
     min-height: 100vh;
-    background-color: #0b1424;
     background-image: radial-gradient(circle at 15% 10%, rgba(13, 110, 253, 0.16), transparent 45%), radial-gradient(circle at 85% 90%, rgba(25, 135, 84, 0.14), transparent 45%);
     background-attachment: fixed;
     color: #e6edf7;
 }
 
-    /* Gör eventuella vita wrapper-ytor från MainLayout genomskinliga */
     body:not(:has(.home-hero-page)) .page,
     body:not(:has(.home-hero-page)) main,
     body:not(:has(.home-hero-page)) article,
@@ -162,20 +162,11 @@ body:not(:has(.home-hero-page)) {
         background: transparent !important;
     }
 
-    /* Rubriker, etiketter och vanlig text */
-    body:not(:has(.home-hero-page)) h1,
-    body:not(:has(.home-hero-page)) h2,
-    body:not(:has(.home-hero-page)) h3,
-    body:not(:has(.home-hero-page)) h4,
-    body:not(:has(.home-hero-page)) h5,
-    body:not(:has(.home-hero-page)) h6,
-    body:not(:has(.home-hero-page)) .form-label,
-    body:not(:has(.home-hero-page)) .form-check-label {
+    body:not(:has(.home-hero-page)) :is(h1, h2, h3, h4, h5, h6, .form-label, .form-check-label) {
         color: #e6edf7;
     }
 
-    body:not(:has(.home-hero-page)) .text-muted,
-    body:not(:has(.home-hero-page)) .text-secondary {
+    body:not(:has(.home-hero-page)) :is(.text-muted, .text-secondary) {
         color: #9fb0c7 !important;
     }
 
@@ -191,33 +182,20 @@ body:not(:has(.home-hero-page)) {
         color: #ff7b88 !important;
     }
 
-    body:not(:has(.home-hero-page)) hr,
-    body:not(:has(.home-hero-page)) .border-top,
-    body:not(:has(.home-hero-page)) .border-bottom {
-        border-color: rgba(255, 255, 255, 0.14) !important;
-        opacity: 1;
-    }
-
     body:not(:has(.home-hero-page)) code {
         color: #93c5fd;
     }
 
-    /* Uppladdningsrutor, kort och ljusa paneler */
-    body:not(:has(.home-hero-page)) .upload-zone-premium,
-    body:not(:has(.home-hero-page)) .upload-zone,
-    body:not(:has(.home-hero-page)) .card,
-    body:not(:has(.home-hero-page)) .premium-card,
-    body:not(:has(.home-hero-page)) .bg-white,
-    body:not(:has(.home-hero-page)) .bg-light {
+    body:not(:has(.home-hero-page)) :is(hr, .border-top, .border-bottom) {
+        border-color: rgba(255, 255, 255, 0.14) !important;
+        opacity: 1;
+    }
+
+    body:not(:has(.home-hero-page)) :is(.upload-zone-premium, .upload-zone, .card, .premium-card, .bg-white, .bg-light) {
         background: #132238 !important;
         background-image: none !important;
         color: #e6edf7 !important;
         border-color: rgba(255, 255, 255, 0.14) !important;
-    }
-
-    body:not(:has(.home-hero-page)) .upload-zone-premium,
-    body:not(:has(.home-hero-page)) .upload-zone {
-        border: 2px dashed rgba(94, 160, 255, 0.55) !important;
     }
 
     body:not(:has(.home-hero-page)) .card-body.bg-light {
@@ -225,9 +203,11 @@ body:not(:has(.home-hero-page)) {
         background-image: none !important;
     }
 
-    /* Textfält, rullistor, filväljare och kryssrutor */
-    body:not(:has(.home-hero-page)) .form-control,
-    body:not(:has(.home-hero-page)) .form-select {
+    body:not(:has(.home-hero-page)) :is(.upload-zone-premium, .upload-zone) {
+        border: 2px dashed rgba(94, 160, 255, 0.55) !important;
+    }
+
+    body:not(:has(.home-hero-page)) :is(.form-control, .form-select) {
         background-color: #0d1829;
         color: #e6edf7;
         border-color: rgba(255, 255, 255, 0.18);
@@ -237,13 +217,12 @@ body:not(:has(.home-hero-page)) {
         background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23cbd5e1' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
     }
 
-        body:not(:has(.home-hero-page)) .form-control:focus,
-        body:not(:has(.home-hero-page)) .form-select:focus {
-            background-color: #101e33;
-            color: #ffffff;
-            border-color: #4d94ff;
-            box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
-        }
+    body:not(:has(.home-hero-page)) :is(.form-control, .form-select):focus {
+        background-color: #101e33;
+        color: #ffffff;
+        border-color: #4d94ff;
+        box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
+    }
 
     body:not(:has(.home-hero-page)) .form-control::placeholder {
         color: #7d91ad;
@@ -268,7 +247,7 @@ body:not(:has(.home-hero-page)) {
 
     body:not(:has(.home-hero-page)) .form-check-input {
         background-color: #0d1829;
-        border-color: rgba(255, 255, 255, 0.30);
+        border-color: rgba(255, 255, 255, 0.3);
     }
 
         body:not(:has(.home-hero-page)) .form-check-input:checked {
@@ -276,9 +255,9 @@ body:not(:has(.home-hero-page)) {
             border-color: #0d6efd;
         }
 
-    /* Status- och varningsrutor (mjukare mörktonade varianter) */
+    /* Statusrutor */
     body:not(:has(.home-hero-page)) .alert-success {
-        background-color: rgba(25, 135, 84, 0.20);
+        background-color: rgba(25, 135, 84, 0.2);
         border-color: rgba(61, 214, 140, 0.38);
         color: #b7f2d2;
     }
@@ -302,14 +281,13 @@ body:not(:has(.home-hero-page)) {
     }
 
     body:not(:has(.home-hero-page)) .alert-danger {
-        background-color: rgba(220, 53, 69, 0.20);
-        border-color: rgba(255, 107, 122, 0.40);
+        background-color: rgba(220, 53, 69, 0.2);
+        border-color: rgba(255, 107, 122, 0.4);
         color: #ffccd2;
     }
 
     /* Tabeller */
-    body:not(:has(.home-hero-page)) .premium-table-container,
-    body:not(:has(.home-hero-page)) .table-responsive {
+    body:not(:has(.home-hero-page)) :is(.premium-table-container, .table-responsive) {
         background-color: #132238;
         border-color: rgba(255, 255, 255, 0.12);
     }
@@ -317,13 +295,12 @@ body:not(:has(.home-hero-page)) {
     body:not(:has(.home-hero-page)) .table {
         --bs-table-color: #e6edf7;
         --bs-table-bg: #132238;
-        --bs-table-border-color: rgba(255, 255, 255, 0.10);
+        --bs-table-border-color: rgba(255, 255, 255, 0.1);
         --bs-table-striped-color: #e6edf7;
         --bs-table-striped-bg: rgba(255, 255, 255, 0.04);
         --bs-table-hover-color: #ffffff;
-        --bs-table-hover-bg: rgba(94, 160, 255, 0.10);
+        --bs-table-hover-bg: rgba(94, 160, 255, 0.1);
         color: #e6edf7;
-        border-color: rgba(255, 255, 255, 0.10);
     }
 
         body:not(:has(.home-hero-page)) .table thead.bg-success th {
@@ -336,7 +313,7 @@ body:not(:has(.home-hero-page)) {
             color: #e6edf7 !important;
         }
 
-    /* Knappar och underflikar inne på Fotboll-sidan */
+    /* Knappar och underflikar */
     body:not(:has(.home-hero-page)) main .nav-pills .nav-link:not(.active) {
         color: #c5d3e6;
         background-color: rgba(255, 255, 255, 0.06);
@@ -375,6 +352,7 @@ body:not(:has(.home-hero-page)) {
             border-color: #dc3545;
         }
 
+/* Fotbollsplan & animation */
 .fm-loader {
     background: #0b131e;
 }
@@ -488,7 +466,4 @@ body:not(:has(.home-hero-page)) {
         opacity: 0.7;
     }
 
-    .fm-ball animateMotion {
-        display: none;
-    }
-}
+    .fm-ball animateMotion
