@@ -5,68 +5,100 @@ namespace BetterValue.Service;
 public sealed class MatchInsightSession
 {
     private readonly MatchInsightService _insightService;
-    private int _requestVersion;
+    private readonly Dictionary<string, MatchInsightResponse> _cache = new();
+    private readonly Dictionary<string, bool> _usedExtraContext = new();
 
     public MatchInsightSession(MatchInsightService insightService)
     {
         _insightService = insightService;
     }
 
+    public MatchInsightResponse? Insight { get; private set; }
     public bool IsLoading { get; private set; }
     public string? ErrorMessage { get; private set; }
-    public MatchInsightResponse? Insight { get; private set; }
+    public bool UsedExtraContext { get; private set; }
+    public string? ActiveKey { get; private set; }
+
+    public static string BuildKey(MatchInsightRequest req)
+    {
+        var extra = string.IsNullOrWhiteSpace(req.ExtraContext) ? "NOCTX" : "CTX";
+        var total = req.ExpectedTotal?.ToString("F2") ?? "NA";
+        var over = req.OverProb?.ToString("F3") ?? "-";
+        var under = req.UnderProb?.ToString("F3") ?? "-";
+
+        return $"{req.Sport}|{req.HomeTeam}|{req.AwayTeam}|{req.HomeWinProb:F3}|{req.AwayWinProb:F3}|{req.DrawProb?.ToString("F3") ?? "-"}|{req.TotalLineLabel}|{total}|{over}|{under}|{extra}";
+    }
+
+    public bool TryRestore(MatchInsightRequest req)
+    {
+        var key = BuildKey(req);
+        if (_cache.TryGetValue(key, out var cached))
+        {
+            ActiveKey = key;
+            Insight = cached;
+            UsedExtraContext = _usedExtraContext.GetValueOrDefault(key);
+            ErrorMessage = null;
+            return true;
+        }
+        return false;
+    }
 
     public void Reset()
     {
-        _requestVersion++;
-        IsLoading = false;
-        ErrorMessage = null;
+        ActiveKey = null;
         Insight = null;
+        ErrorMessage = null;
+        UsedExtraContext = false;
     }
 
     public async Task RunAsync(
         MatchInsightRequest request,
-        Func<Task>? onStateChanged = null,
-        CancellationToken cancellationToken = default)
+        Func<Task> onStateChanged,
+        bool forceRefresh = false,
+        CancellationToken ct = default)
     {
-        int version = ++_requestVersion;
+        var key = BuildKey(request);
+        ActiveKey = key;
+        UsedExtraContext = !string.IsNullOrWhiteSpace(request.ExtraContext);
+
+        if (!forceRefresh && _cache.TryGetValue(key, out var cached))
+        {
+            Insight = cached;
+            ErrorMessage = null;
+            await onStateChanged();
+            return;
+        }
+
         IsLoading = true;
         ErrorMessage = null;
-
-        if (onStateChanged is not null)
-            await onStateChanged();
+        await onStateChanged();
 
         try
         {
-            var result = await _insightService.GetInsightAsync(request);
-            if (version != _requestVersion || cancellationToken.IsCancellationRequested)
-                return;
+            var result = await _insightService.GetInsightAsync(request, ct);
 
-            if (result.IsSuccess && result.Insight is not null)
+            if (!result.IsSuccess || result.Insight is null)
             {
-                Insight = result.Insight;
+                ErrorMessage = result.ErrorMessage ?? "Inget svar mottogs av AI-tjänsten.";
+                return;
             }
-            else
-            {
-                ErrorMessage = result.ErrorMessage ?? "Kunde inte hämta AI-förklaring.";
-            }
+
+            _cache[key] = result.Insight;
+            _usedExtraContext[key] = UsedExtraContext;
+            Insight = result.Insight;
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
-            // Avbrutet anrop ignoreras
+            ErrorMessage = "Begäran avbröts.";
         }
         catch (Exception ex)
         {
-            if (version == _requestVersion)
-                ErrorMessage = $"Kunde inte hämta AI-analys: {ex.Message}";
+            ErrorMessage = $"Nätverksfel: {ex.Message}";
         }
         finally
         {
-            if (version == _requestVersion)
-                IsLoading = false;
-
-            if (onStateChanged is not null)
-                await onStateChanged();
+            IsLoading = false;
+            await onStateChanged();
         }
     }
 }

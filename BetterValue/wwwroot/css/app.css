@@ -457,6 +457,10 @@ body:not(:has(.home-hero-page)) {
         transform: scale(3.2);
     }
 }
+body:not(:has(.home-hero-page)) .card-header {
+    background-color: #0f1c2e !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
 
 @media (prefers-reduced-motion: reduce) {
     .pass-trail,
@@ -467,3 +471,4 @@ body:not(:has(.home-hero-page)) {
     }
 
     .fm-ball animateMotion
+

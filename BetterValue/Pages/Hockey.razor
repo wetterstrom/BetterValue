@@ -112,7 +112,7 @@
             <li class="nav-item">
                 <button type="button"
                         class="nav-link @(activeTab == HockeyTab.ValueBets ? "active" : "")"
-                        @onclick="() => activeTab = HockeyTab.ValueBets">
+                        @onclick="@(() => SetActiveTab(HockeyTab.ValueBets))">
                     🎯 Värdespel (+EV)
                     @if (State.ScannedResults.Any())
                     {
@@ -123,7 +123,7 @@
             <li class="nav-item">
                 <button type="button"
                         class="nav-link @(activeTab == HockeyTab.MatchAnalysis ? "active" : "")"
-                        @onclick="() => activeTab = HockeyTab.MatchAnalysis">
+                        @onclick="@(() => SetActiveTab(HockeyTab.MatchAnalysis))">
                     🔬 Matchanalys + AI
                 </button>
             </li>
@@ -196,7 +196,7 @@
                             <tr>
                                 <td class="small text-muted text-nowrap">@row.StartTime</td>
                                 <td>
-                                    <select class="form-select form-select-sm shadow-sm" @bind="row.HomeTeam">
+                                    <select class="form-select form-select-sm shadow-sm" @bind="row.HomeTeam" @bind:after="RecalculateEdge">
                                         <option value="">Välj...</option>
                                         @foreach (var t in State.Teams.OrderBy(x => x.team))
                                         {
@@ -205,7 +205,7 @@
                                     </select>
                                 </td>
                                 <td>
-                                    <select class="form-select form-select-sm shadow-sm" @bind="row.AwayTeam">
+                                    <select class="form-select form-select-sm shadow-sm" @bind="row.AwayTeam" @bind:after="RecalculateEdge">
                                         <option value="">Välj...</option>
                                         @foreach (var t in State.Teams.OrderBy(x => x.team))
                                         {
@@ -213,8 +213,8 @@
                                         }
                                     </select>
                                 </td>
-                                <td><input type="number" step="0.01" class="form-control form-control-sm shadow-sm" @bind="row.Odds1" /></td>
-                                <td><input type="number" step="0.01" class="form-control form-control-sm shadow-sm" @bind="row.Odds2" /></td>
+                                <td><input type="number" step="0.01" class="form-control form-control-sm shadow-sm" @bind="row.Odds1" @bind:after="RecalculateEdge" /></td>
+                                <td><input type="number" step="0.01" class="form-control form-control-sm shadow-sm" @bind="row.Odds2" @bind:after="RecalculateEdge" /></td>
                                 <td>
                                     <select class="form-select form-select-sm shadow-sm" @bind="row.GoalLine">
                                         <option value="4.5">4.5</option>
@@ -245,7 +245,7 @@
             <div class="row mb-3">
                 <div class="col-md-6 mb-3">
                     <label class="form-label fw-bold">Hemmalag:</label>
-                    <select class="form-select shadow-sm mb-2" @bind="State.SelectedHomeTeam">
+                    <select class="form-select shadow-sm mb-2" @bind="State.SelectedHomeTeam" @bind:after="OnMatchSelectionChanged">
                         <option value="">-- Välj hemmalag --</option>
                         @foreach (var t in State.Teams.OrderBy(x => x.team))
                         {
@@ -269,7 +269,7 @@
 
                 <div class="col-md-6 mb-3">
                     <label class="form-label fw-bold">Bortalag:</label>
-                    <select class="form-select shadow-sm mb-2" @bind="State.SelectedAwayTeam">
+                    <select class="form-select shadow-sm mb-2" @bind="State.SelectedAwayTeam" @bind:after="OnMatchSelectionChanged">
                         <option value="">-- Välj bortalag --</option>
                         @foreach (var t in State.Teams.OrderBy(x => x.team))
                         {
@@ -289,6 +289,29 @@
                             <label class="form-check-label small fw-semibold" for="awayB2B">Spelade igår (B2B)</label>
                         </div>
                     </div>
+                </div>
+            </div>
+
+            <div class="row g-2 align-items-end mb-3">
+                <div class="col-6 col-md-3">
+                    <label class="form-label small fw-bold mb-1">Valfritt Odds 1 (ML)</label>
+                    <input type="number" step="0.01" min="1.01" class="form-control form-control-sm"
+                           @bind="manualOdds1" @bind:after="RecalculateEdge" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small fw-bold mb-1">Valfritt Odds 2 (ML)</label>
+                    <input type="number" step="0.01" min="1.01" class="form-control form-control-sm"
+                           @bind="manualOdds2" @bind:after="RecalculateEdge" />
+                </div>
+                <div class="col-md-6 small text-muted">
+                    @if (matchedRowOdds is not null)
+                    {
+                        <span>Hämtade odds från matchlistan: <strong>@matchedRowOdds.Value.Odds1.ToString("F2")</strong> / <strong>@matchedRowOdds.Value.Odds2.ToString("F2")</strong></span>
+                    }
+                    else
+                    {
+                        <span>Fyll i ML-odds ovan (eller lägg till matchen i listan) för no-vig Edge &amp; EV.</span>
+                    }
                 </div>
             </div>
 
@@ -370,7 +393,9 @@
                 <MatchInsightCard Insight="@InsightSession.Insight"
                                   IsLoading="@InsightSession.IsLoading"
                                   ErrorMessage="@InsightSession.ErrorMessage"
-                                  OnRegenerate="GenerateMatchInsight" />
+                                  UsedExtraContext="@InsightSession.UsedExtraContext"
+                                  Edge="@currentEdge"
+                                  OnRegenerate="@(() => RunInsightAsync(forceRefresh: true))" />
             }
         }
     }
@@ -386,8 +411,10 @@
     private bool isFetchingOdds;
     private string oddsApiKey = "";
     private string? extraMatchContext;
-
-
+    private double? manualOdds1;
+    private double? manualOdds2;
+    private EdgeSummary? currentEdge;
+    private (double Odds1, double Odds2)? matchedRowOdds;
 
     private string GetLeagueLabel() => State.SelectedLeague switch
     {
@@ -426,8 +453,111 @@
     private void ClearSavedState()
     {
         InsightSession.Reset();
+        currentEdge = null;
+        matchedRowOdds = null;
         State.Clear();
         for (int i = 0; i < 3; i++) AddScannerRow();
+    }
+
+    private MatchInsightRequest? BuildMatchInsightRequest()
+    {
+        if (State.CalcResult is null ||
+            string.IsNullOrWhiteSpace(State.SelectedHomeTeam) ||
+            string.IsNullOrWhiteSpace(State.SelectedAwayTeam))
+            return null;
+
+        return MatchInsightRequestFactory.ForHockey(
+            GetLeagueLabel(),
+            State.SelectedHomeTeam,
+            State.SelectedAwayTeam,
+            State.CalcResult,
+            State.HomeBackToBack,
+            State.AwayBackToBack,
+            GetGoalieLabel(State.HomeGoalieFactor),
+            GetGoalieLabel(State.AwayGoalieFactor),
+            extraMatchContext);
+    }
+
+    private void RecalculateEdge()
+    {
+        matchedRowOdds = FindMatchedMoneylineOdds();
+
+        if (State.CalcResult is null)
+        {
+            currentEdge = null;
+            return;
+        }
+
+        double? odds1 = manualOdds1 > 1.0 ? manualOdds1 : matchedRowOdds?.Odds1;
+        double? odds2 = manualOdds2 > 1.0 ? manualOdds2 : matchedRowOdds?.Odds2;
+
+        currentEdge = EdgeCalculator.Calculate(
+            modelProb: State.CalcResult.HomeMoneyline,
+            odds: odds1,
+            marketGroupOdds: new[] { odds1, odds2 }
+        );
+    }
+
+    private (double Odds1, double Odds2)? FindMatchedMoneylineOdds()
+    {
+        if (string.IsNullOrWhiteSpace(State.SelectedHomeTeam) || string.IsNullOrWhiteSpace(State.SelectedAwayTeam))
+            return null;
+
+        var row = State.ScannerRows.FirstOrDefault(r =>
+            r.HomeTeam.Equals(State.SelectedHomeTeam, StringComparison.OrdinalIgnoreCase) &&
+            r.AwayTeam.Equals(State.SelectedAwayTeam, StringComparison.OrdinalIgnoreCase));
+
+        if (row is not null && row.Odds1 > 1.0 && row.Odds2 > 1.0)
+            return (row.Odds1, row.Odds2);
+
+        var reversed = State.ScannerRows.FirstOrDefault(r =>
+            r.HomeTeam.Equals(State.SelectedAwayTeam, StringComparison.OrdinalIgnoreCase) &&
+            r.AwayTeam.Equals(State.SelectedHomeTeam, StringComparison.OrdinalIgnoreCase));
+
+        if (reversed is not null && reversed.Odds1 > 1.0 && reversed.Odds2 > 1.0)
+            return (reversed.Odds2, reversed.Odds1);
+
+        return null;
+    }
+
+    private void SetActiveTab(HockeyTab tab)
+    {
+        activeTab = tab;
+        RecalculateEdge();
+
+        var request = BuildMatchInsightRequest();
+        if (request is not null)
+        {
+            InsightSession.TryRestore(request);
+        }
+    }
+
+    private void OnMatchSelectionChanged()
+    {
+        RecalculateEdge();
+
+        var request = BuildMatchInsightRequest();
+        if (request is not null)
+        {
+            InsightSession.TryRestore(request);
+        }
+    }
+
+    private async Task RunInsightAsync(bool forceRefresh = false)
+    {
+        var request = BuildMatchInsightRequest();
+        if (request is null)
+        {
+            InsightSession.Reset();
+            return;
+        }
+
+        RecalculateEdge();
+
+        await InsightSession.RunAsync(
+            request,
+            () => InvokeAsync(StateHasChanged),
+            forceRefresh: forceRefresh);
     }
 
     private async Task HandleFileSelected(InputFileChangeEventArgs e)
@@ -436,6 +566,8 @@
         if (file == null) return;
 
         InsightSession.Reset();
+        currentEdge = null;
+        matchedRowOdds = null;
         isLoading = true;
         State.OddsError = null;
         State.UnmatchedTeams.Clear();
@@ -567,8 +699,10 @@
                 State.HomeGoalieFactor, State.AwayGoalieFactor,
                 State.HomeBackToBack, State.AwayBackToBack);
 
+            RecalculateEdge();
+
             // Visa Poisson-siffrorna direkt och starta AI-analysen i bakgrunden
-            _ = GenerateMatchInsight();
+            _ = RunInsightAsync();
         }
     }
 
@@ -579,7 +713,11 @@
     }
 
     private void AddScannerRow() => State.ScannerRows.Add(new HockeyScannerRow());
-    private void RemoveScannerRow(HockeyScannerRow row) => State.ScannerRows.Remove(row);
+    private void RemoveScannerRow(HockeyScannerRow row)
+    {
+        State.ScannerRows.Remove(row);
+        RecalculateEdge();
+    }
 
     private void RunScanner()
     {
@@ -661,6 +799,7 @@
         }
 
         State.ScannedResults = State.ScannedResults.OrderByDescending(r => r.EV).ToList();
+        RecalculateEdge();
     }
 
     private static string FormatBookie(string? bookie) =>
@@ -686,26 +825,4 @@
         "backup" => 1.10,
         _ => 1.0
     };
-
-    private async Task GenerateMatchInsight()
-    {
-        if (State.CalcResult is null)
-        {
-            InsightSession.Reset();
-            return;
-        }
-
-        var request = MatchInsightRequestFactory.ForHockey(
-            GetLeagueLabel(),
-            State.SelectedHomeTeam,
-            State.SelectedAwayTeam,
-            State.CalcResult,
-            State.HomeBackToBack,
-            State.AwayBackToBack,
-            GetGoalieLabel(State.HomeGoalieFactor),
-            GetGoalieLabel(State.AwayGoalieFactor),
-            extraMatchContext);
-
-        await InsightSession.RunAsync(request, () => InvokeAsync(StateHasChanged));
-    }
 }

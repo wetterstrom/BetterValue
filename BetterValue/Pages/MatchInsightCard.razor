@@ -1,56 +1,76 @@
 ﻿@using BetterValue.Models
 
-<div class="card bg-dark border border-info-subtle shadow-sm mt-3 mb-4">
-    <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-            <span class="text-info fw-bold">✨ AI-matchanalys &amp; speltips</span>
-            <button type="button"
-                    class="btn btn-sm btn-outline-info fw-bold"
-                    disabled="@IsLoading"
-                    @onclick="OnRegenerate">
-                @(IsLoading ? "Söker & analyserar..." : "Kör om AI-analys")
-            </button>
+<div class="card border-0 shadow-sm mt-3">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <span class="fw-semibold text-white">✨ AI-matchanalys &amp; speltips</span>
+            @if (UsedExtraContext)
+            {
+                <span class="badge bg-info text-dark">Med fritext / truppläge</span>
+            }
+            else
+            {
+                <span class="badge bg-secondary text-light">Endast modellstatistik</span>
+            }
         </div>
 
-        @if (IsLoading)
+        <button type="button"
+                class="btn btn-sm btn-outline-primary"
+                disabled="@IsLoading"
+                @onclick="OnRegenerate">
+            @(IsLoading ? "Analyserar..." : "Kör om AI-analys")
+        </button>
+    </div>
+
+    <div class="card-body">
+        @if (!string.IsNullOrWhiteSpace(ErrorMessage))
         {
-            <div class="text-light-emphasis small py-2">
-                Söker dagsfärsk statistik, skador, form och H2H samt granskar modellen...
+            <div class="alert alert-danger mb-3" role="alert">
+                @ErrorMessage
             </div>
         }
 
-        @if (!string.IsNullOrEmpty(ErrorMessage))
+        @if (Edge is not null && Edge.ImpliedProb is not null)
         {
-            <div class="alert alert-warning mt-2 mb-0 py-2 small">@ErrorMessage</div>
+            var isPositive = (Edge.EdgePercentPoints ?? 0) >= 2;
+            var edgeClass = isPositive ? "text-success" : "text-light";
+            <div class="d-flex flex-wrap gap-3 small mb-3 p-2 rounded border border-secondary-subtle bg-dark text-light">
+                <span>Marknad (no-vig): <strong class="text-white">@(((Edge.FairProbNoVig ?? Edge.ImpliedProb.Value) * 100).ToString("F1"))%</strong></span>
+                <span class="@edgeClass">Edge: <strong>@((Edge.EdgePercentPoints ?? 0).ToString("+0.0;-0.0;0.0")) pp</strong></span>
+                <span class="@edgeClass">EV: <strong>@((Edge.ExpectedValuePct ?? 0).ToString("+0.0;-0.0;0.0"))%</strong></span>
+            </div>
         }
 
-        @if (Insight is not null)
+        @if (IsLoading && Insight is null)
         {
-            var pickText = string.IsNullOrWhiteSpace(Insight.Pick) ? "Ingen tydlig pick" : Insight.Pick.Trim();
-            var pickLower = pickText.ToLowerInvariant();
-            var badgeClass = pickLower.Contains("avstå") || pickLower.Contains("pass") || pickLower.Contains("ingen")
-                ? "bg-secondary text-light"
-                : pickLower.Contains("låg") || pickLower.Contains("osäker") || pickLower.Contains("försiktig")
-                    ? "bg-warning text-dark"
-                    : "bg-success text-white";
+            <div class="text-light small">Hämtar analys...</div>
+        }
+        else if (Insight is not null)
+        {
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                <h5 class="mb-0 text-white">@Insight.Headline</h5>
+                <span class="badge bg-primary text-white">Speltips: @Insight.Pick</span>
+            </div>
 
-            <article class="mt-2 pt-3 border-top border-secondary">
-                <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-2">
-                    <h6 class="text-info fw-bold mb-0">@Insight.Headline</h6>
-                    <span class="badge @badgeClass fs-6 px-3 py-2 shadow-sm">
-                        🎯 Speltips: @pickText
-                    </span>
-                </div>
-                <ul class="small text-light mb-2">
+            @if (Insight.KeyFactors.Count > 0)
+            {
+                <ul class="list-unstyled mb-3 d-flex flex-column gap-2">
                     @foreach (var factor in Insight.KeyFactors)
                     {
-                        <li>@factor</li>
+                        <li class="d-flex align-items-start gap-2 text-light">
+                            <span class="badge bg-secondary text-light mt-1">@factor.Category</span>
+                            <span>@factor.Text</span>
+                        </li>
                     }
                 </ul>
-                <p class="small text-warning mb-0">
+            }
+
+            @if (!string.IsNullOrWhiteSpace(Insight.Caveat))
+            {
+                <div class="small text-warning border-top border-secondary pt-2">
                     <strong>Brasklapp:</strong> @Insight.Caveat
-                </p>
-            </article>
+                </div>
+            }
         }
     </div>
 </div>
@@ -59,5 +79,7 @@
     [Parameter] public MatchInsightResponse? Insight { get; set; }
     [Parameter] public bool IsLoading { get; set; }
     [Parameter] public string? ErrorMessage { get; set; }
+    [Parameter] public bool UsedExtraContext { get; set; }
+    [Parameter] public EdgeSummary? Edge { get; set; }
     [Parameter] public EventCallback OnRegenerate { get; set; }
 }

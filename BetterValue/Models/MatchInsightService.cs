@@ -1,4 +1,5 @@
 ﻿using System.Net.Http.Json;
+using System.Text.Json;
 using BetterValue.Models;
 
 namespace BetterValue.Service;
@@ -35,11 +36,44 @@ public sealed class MatchInsightService
                 );
             }
 
-            var insight = await response.Content.ReadFromJsonAsync<MatchInsightResponse>(cancellationToken: ct);
-            if (insight is null)
+            var wire = await response.Content.ReadFromJsonAsync<WireMatchInsightResponse>(cancellationToken: ct);
+            if (wire is null)
             {
                 return new MatchInsightResult(false, null, "Kunde inte tolka AI-svaret.");
             }
+
+            var factors = new List<InsightKeyFactor>();
+            if (wire.KeyFactors is not null)
+            {
+                foreach (var item in wire.KeyFactors)
+                {
+                    if (item.ValueKind == JsonValueKind.String)
+                    {
+                        var text = item.GetString();
+                        if (!string.IsNullOrWhiteSpace(text))
+                            factors.Add(new InsightKeyFactor("Analys", text));
+                    }
+                    else if (item.ValueKind == JsonValueKind.Object)
+                    {
+                        var category = TryGetString(item, "category")
+                                       ?? TryGetString(item, "Category")
+                                       ?? "Analys";
+                        var text = TryGetString(item, "text")
+                                   ?? TryGetString(item, "Text")
+                                   ?? string.Empty;
+
+                        if (!string.IsNullOrWhiteSpace(text))
+                            factors.Add(new InsightKeyFactor(category, text));
+                    }
+                }
+            }
+
+            var insight = new MatchInsightResponse(
+                Headline: wire.Headline ?? string.Empty,
+                Pick: wire.Pick ?? string.Empty,
+                KeyFactors: factors,
+                Caveat: wire.Caveat ?? string.Empty
+            );
 
             return new MatchInsightResult(true, insight, null);
         }
@@ -52,4 +86,18 @@ public sealed class MatchInsightService
             return new MatchInsightResult(false, null, $"Nätverksfel: {ex.Message}");
         }
     }
+
+    private static string? TryGetString(JsonElement obj, string propertyName)
+    {
+        if (!obj.TryGetProperty(propertyName, out var prop) || prop.ValueKind != JsonValueKind.String)
+            return null;
+        return prop.GetString();
+    }
+
+    private sealed record WireMatchInsightResponse(
+        string? Headline,
+        string? Pick,
+        List<JsonElement>? KeyFactors,
+        string? Caveat
+    );
 }

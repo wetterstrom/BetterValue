@@ -71,28 +71,28 @@
             <li class="nav-item">
                 <button type="button"
                         class="nav-link @(State.ActiveTab == "overview" ? "active fw-bold shadow-sm" : "")"
-                        @onclick="@(() => State.ActiveTab = "overview")">
+                        @onclick="@(() => SetActiveTab("overview"))">
                     📊 1X2 &amp; Historik
                 </button>
             </li>
             <li class="nav-item ms-2">
                 <button type="button"
                         class="nav-link @(State.ActiveTab == "overunder" ? "active fw-bold shadow-sm" : "")"
-                        @onclick="@(() => State.ActiveTab = "overunder")">
+                        @onclick="@(() => SetActiveTab("overunder"))">
                     ⚽ Över/Under &amp; BLGM
                 </button>
             </li>
             <li class="nav-item ms-2">
                 <button type="button"
                         class="nav-link @(State.ActiveTab == "corners" ? "active fw-bold shadow-sm" : "")"
-                        @onclick="@(() => State.ActiveTab = "corners")">
+                        @onclick="@(() => SetActiveTab("corners"))">
                     🚩 Hörnor
                 </button>
             </li>
             <li class="nav-item ms-2">
                 <button type="button"
                         class="nav-link @(State.ActiveTab == "scanner" ? "active fw-bold shadow-sm" : "")"
-                        @onclick="@(() => State.ActiveTab = "scanner")">
+                        @onclick="@(() => SetActiveTab("scanner"))">
                     🔍 Kupong-skanner
                 </button>
             </li>
@@ -179,9 +179,12 @@
                 <div class="col-md-5">
                     <label class="form-label fw-bold small">Odds (1X2)</label>
                     <div class="input-group input-group-sm">
-                        <span class="input-group-text">1</span><input type="number" step="0.01" class="form-control" @bind="State.Odds1" />
-                        <span class="input-group-text">X</span><input type="number" step="0.01" class="form-control" @bind="State.OddsX" />
-                        <span class="input-group-text">2</span><input type="number" step="0.01" class="form-control" @bind="State.Odds2" />
+                        <span class="input-group-text">1</span>
+                        <input type="number" step="0.01" class="form-control" @bind="State.Odds1" @bind:after="RecalculateEdge" />
+                        <span class="input-group-text">X</span>
+                        <input type="number" step="0.01" class="form-control" @bind="State.OddsX" @bind:after="RecalculateEdge" />
+                        <span class="input-group-text">2</span>
+                        <input type="number" step="0.01" class="form-control" @bind="State.Odds2" @bind:after="RecalculateEdge" />
                     </div>
                 </div>
                 <div class="col-md-1">
@@ -207,7 +210,8 @@
                     <div class="col-md-4">
                         <div class="card border-0 shadow-sm">
                             <div class="card-body">
-                                <h6 class="text-muted">Hemmavinst (1)</h6><h4 class="fw-bold">@((State.CalcResult.HomeWin * 100).ToString("0.0")) %</h4>
+                                <h6 class="text-muted">Hemmavinst (1)</h6>
+                                <h4 class="fw-bold">@((State.CalcResult.HomeWin * 100).ToString("0.0")) %</h4>
                                 @{
                                     double ev1 = (State.CalcResult.HomeWin * State.Odds1) - 1;
                                 }
@@ -221,7 +225,8 @@
                     <div class="col-md-4">
                         <div class="card border-0 shadow-sm">
                             <div class="card-body">
-                                <h6 class="text-muted">Oavgjort (X)</h6><h4 class="fw-bold">@((State.CalcResult.Draw * 100).ToString("0.0")) %</h4>
+                                <h6 class="text-muted">Oavgjort (X)</h6>
+                                <h4 class="fw-bold">@((State.CalcResult.Draw * 100).ToString("0.0")) %</h4>
                                 @{
                                     double evX = (State.CalcResult.Draw * State.OddsX) - 1;
                                 }
@@ -235,7 +240,8 @@
                     <div class="col-md-4">
                         <div class="card border-0 shadow-sm">
                             <div class="card-body">
-                                <h6 class="text-muted">Bortavinst (2)</h6><h4 class="fw-bold">@((State.CalcResult.AwayWin * 100).ToString("0.0")) %</h4>
+                                <h6 class="text-muted">Bortavinst (2)</h6>
+                                <h4 class="fw-bold">@((State.CalcResult.AwayWin * 100).ToString("0.0")) %</h4>
                                 @{
                                     double ev2 = (State.CalcResult.AwayWin * State.Odds2) - 1;
                                 }
@@ -251,7 +257,9 @@
                 <MatchInsightCard Insight="@InsightSession.Insight"
                                   IsLoading="@InsightSession.IsLoading"
                                   ErrorMessage="@InsightSession.ErrorMessage"
-                                  OnRegenerate="GenerateMatchInsight" />
+                                  UsedExtraContext="@InsightSession.UsedExtraContext"
+                                  Edge="@currentEdge"
+                                  OnRegenerate="@(() => RunInsightAsync(forceRefresh: true))" />
             }
         }
 
@@ -288,9 +296,9 @@
                         <label class="form-label fw-bold small text-muted">Odds (2,5 mål)</label>
                         <div class="input-group">
                             <span class="input-group-text fw-bold">Ö</span>
-                            <input type="number" step="0.01" class="form-control text-center" @bind="State.OddsO25" />
+                            <input type="number" step="0.01" class="form-control text-center" @bind="State.OddsO25" @bind:after="RecalculateEdge" />
                             <span class="input-group-text fw-bold">U</span>
-                            <input type="number" step="0.01" class="form-control text-center" @bind="State.OddsU25" />
+                            <input type="number" step="0.01" class="form-control text-center" @bind="State.OddsU25" @bind:after="RecalculateEdge" />
                         </div>
                     </div>
                     <div class="col-md-4">
@@ -445,7 +453,9 @@
                 <MatchInsightCard Insight="@InsightSession.Insight"
                                   IsLoading="@InsightSession.IsLoading"
                                   ErrorMessage="@InsightSession.ErrorMessage"
-                                  OnRegenerate="GenerateMatchInsight" />
+                                  UsedExtraContext="@InsightSession.UsedExtraContext"
+                                  Edge="@currentEdge"
+                                  OnRegenerate="@(() => RunInsightAsync(forceRefresh: true))" />
             }
         }
 
@@ -742,6 +752,7 @@
     private bool isScannerListOpen = true;
     private bool isScannedResultsOpen = true;
     private string? extraMatchContext;
+    private EdgeSummary? currentEdge;
 
     protected override void OnInitialized()
     {
@@ -749,6 +760,84 @@
         {
             for (int i = 0; i < 3; i++) AddScannerRow();
         }
+    }
+
+    private MatchInsightRequest? BuildMatchInsightRequest()
+    {
+        if (State.CalcResult is null ||
+            string.IsNullOrWhiteSpace(State.SelectedHomeTeam) ||
+            string.IsNullOrWhiteSpace(State.SelectedAwayTeam))
+            return null;
+
+        return MatchInsightRequestFactory.ForFootball(
+            State.SelectedLeague,
+            State.SelectedHomeTeam,
+            State.SelectedAwayTeam,
+            State.CalcResult,
+            extraMatchContext);
+    }
+
+    private void RecalculateEdge()
+    {
+        if (State.CalcResult is null)
+        {
+            currentEdge = null;
+            return;
+        }
+
+        if (State.ActiveTab == "overunder")
+        {
+            double? overOdds = State.OddsO25 > 1.0 ? State.OddsO25 : null;
+            double? underOdds = State.OddsU25 > 1.0 ? State.OddsU25 : null;
+
+            currentEdge = EdgeCalculator.Calculate(
+                modelProb: State.CalcResult.Over25,
+                odds: overOdds,
+                marketGroupOdds: new[] { overOdds, underOdds }
+            );
+        }
+        else
+        {
+            double? odds1 = State.Odds1 > 1.0 ? State.Odds1 : null;
+            double? oddsX = State.OddsX > 1.0 ? State.OddsX : null;
+            double? odds2 = State.Odds2 > 1.0 ? State.Odds2 : null;
+
+            currentEdge = EdgeCalculator.Calculate(
+                modelProb: State.CalcResult.HomeWin,
+                odds: odds1,
+                marketGroupOdds: new[] { odds1, oddsX, odds2 }
+            );
+        }
+    }
+
+    private void SetActiveTab(string tab)
+    {
+        State.ActiveTab = tab;
+        RecalculateEdge();
+        OnSubTabChanged();
+    }
+
+    private void OnSubTabChanged()
+    {
+        var request = BuildMatchInsightRequest();
+        if (request is not null)
+        {
+            InsightSession.TryRestore(request);
+        }
+    }
+
+    private async Task RunInsightAsync(bool forceRefresh = false)
+    {
+        var request = BuildMatchInsightRequest();
+        if (request is null) return;
+
+        RecalculateEdge();
+
+        await InsightSession.RunAsync(
+            request,
+            () => InvokeAsync(StateHasChanged),
+            forceRefresh: forceRefresh
+        );
     }
 
     private IEnumerable<IGrouping<DateTime?, FootballScannerResult>> GetResultsByDay() =>
@@ -760,6 +849,7 @@
     {
         InsightSession.Reset();
         State.Clear();
+        currentEdge = null;
         cornerCalcDone = false;
         isScannerListOpen = true;
         isScannedResultsOpen = true;
@@ -795,6 +885,7 @@
         if (files.Count == 0) return;
 
         InsightSession.Reset();
+        currentEdge = null;
         isLoading = true;
         State.Clear();
         cornerCalcDone = false;
@@ -913,6 +1004,7 @@
     private void ApplyLeagueFilter()
     {
         InsightSession.Reset();
+        currentEdge = null;
         State.Matches = State.AllMatches.Where(m => m.Division == State.SelectedLeague).ToList();
         State.Teams = State.TeamsByLeague.TryGetValue(State.SelectedLeague, out var leagueTeams) ? leagueTeams : new();
 
@@ -935,28 +1027,11 @@
             double avgAway = State.Teams.Average(t => t.AwayGoalsScoredAvg);
             State.CalcResult = PoissonService.CalculateProbabilities(home, away, avgHome, avgAway);
 
+            RecalculateEdge();
+
             // Visa Poisson-siffrorna direkt och kör AI-analysen i bakgrunden
-            _ = GenerateMatchInsight();
+            _ = RunInsightAsync();
         }
-    }
-
-
-    private async Task GenerateMatchInsight()
-    {
-        if (State.CalcResult is null)
-        {
-            InsightSession.Reset();
-            return;
-        }
-
-        var request = MatchInsightRequestFactory.ForFootball(
-            State.SelectedLeague,
-            State.SelectedHomeTeam,
-            State.SelectedAwayTeam,
-            State.CalcResult,
-            extraMatchContext);
-
-        await InsightSession.RunAsync(request, () => InvokeAsync(StateHasChanged));
     }
 
     private void CalculateCorners() => cornerCalcDone = true;
