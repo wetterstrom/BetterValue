@@ -96,6 +96,13 @@
                     🔍 Kupong-skanner
                 </button>
             </li>
+            <li class="nav-item ms-2">
+                <button type="button"
+                        class="nav-link @(State.ActiveTab == "aiscanner" ? "active fw-bold shadow-sm" : "")"
+                        @onclick="@(() => SetActiveTab("aiscanner"))">
+                    🤖 AI-skanner
+                </button>
+            </li>
         </ul>
 
         <!-- FLIK 1: 1X2 KALKYLATOR -->
@@ -259,6 +266,7 @@
                                   ErrorMessage="@InsightSession.ErrorMessage"
                                   UsedExtraContext="@InsightSession.UsedExtraContext"
                                   Edge="@currentEdge"
+                                  MarketLabel="@(State.ActiveTab == "overunder" ? "Ö/U 2,5 · Över" : "1X2 · Hemmavinst")"
                                   OnRegenerate="@(() => RunInsightAsync(forceRefresh: true))" />
             }
         }
@@ -455,6 +463,7 @@
                                   ErrorMessage="@InsightSession.ErrorMessage"
                                   UsedExtraContext="@InsightSession.UsedExtraContext"
                                   Edge="@currentEdge"
+                                  MarketLabel="@(State.ActiveTab == "overunder" ? "Ö/U 2,5 · Över" : "1X2 · Hemmavinst")"
                                   OnRegenerate="@(() => RunInsightAsync(forceRefresh: true))" />
             }
         }
@@ -741,8 +750,244 @@
                 </div>
             }
         }
-    }
-</div>
+
+        <!-- FLIK 5: AI-SKANNER -->
+        @if (State.ActiveTab == "aiscanner")
+        {
+            var candidates = GetSelectableAiCandidates();
+            int selectedCount = selectedAiKeys.Count;
+
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-primary text-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <h5 class="mb-0 fw-bold">🤖 AI-skanner (Välj dina matcher)</h5>
+                        <small class="text-light opacity-75">
+                            Bocka i 1–@MaxSelectedAiMatches matcher nedan och kör en samlad AI-koll med cache.
+                        </small>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-3">
+                        <div class="form-check form-switch text-light small mb-0">
+                            <input class="form-check-input" type="checkbox" id="hidePlayed"
+                                   disabled="@isAiScanning"
+                                   @bind="hidePastMatchesInAiScanner" />
+                            <label class="form-check-label" for="hidePlayed">
+                                Dölj spelade matcher
+                            </label>
+                        </div>
+
+                        <div class="form-check form-switch text-light small mb-0">
+                            <input class="form-check-input" type="checkbox" id="excludeOutliers"
+                                   disabled="@isAiScanning"
+                                   @bind="excludeExtremeEvOutliers" />
+                            <label class="form-check-label" for="excludeOutliers">
+                                Dölj EV &gt; @MaxReasonableScannerEvPct.ToString("0")%
+                            </label>
+                        </div>
+
+                        <span class="badge bg-light text-dark fs-6">
+                            @selectedCount / @MaxSelectedAiMatches valda
+                        </span>
+
+                        @if (isAiScanning)
+                        {
+                            <button type="button" class="btn btn-sm btn-warning fw-bold" @onclick="CancelAiScanner">
+                                Stoppa
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="button"
+                                    class="btn btn-sm btn-light text-primary fw-bold"
+                                    disabled="@(selectedCount == 0)"
+                                    @onclick="RunAiScannerAsync">
+                                🚀 Analysera valda (@selectedCount)
+                            </button>
+                        }
+                    </div>
+                </div>
+
+                <div class="card-body">
+                    @if (!string.IsNullOrWhiteSpace(aiScanStatus))
+                    {
+                        <div class="d-flex align-items-center gap-2 small text-light mb-3 p-2 rounded bg-dark border border-secondary-subtle">
+                            @if (isAiScanning)
+                            {
+                                <div class="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true"></div>
+                            }
+                            <span>@aiScanStatus</span>
+                        </div>
+                    }
+
+                    @if (!candidates.Any())
+                    {
+                        <div class="alert alert-secondary mb-0">
+                            Inga matcher matchar filtret just nu. Kontrollera <strong>Kupong-skanner</strong> eller stäng av <em>Dölj spelade matcher</em> / <em>Dölj EV &gt; @MaxReasonableScannerEvPct.ToString("0")%</em>.
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small text-muted">Visar <strong>@candidates.Count</strong> matcher sorterade på högst EV.</span>
+                            <div class="d-flex gap-2">
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-secondary"
+                                        disabled="@isAiScanning"
+                                        @onclick="() => SelectTopCandidates(candidates, 5)">
+                                    Välj topp 5
+                                </button>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-secondary"
+                                        disabled="@(isAiScanning || selectedCount == 0)"
+                                        @onclick="ClearSelectedAiMatches">
+                                    Rensa val
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive mb-4">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th style="width: 44px;"></th>
+                                        <th>Datum</th>
+                                        <th>Match</th>
+                                        <th>Liga</th>
+                                        <th>Modellens bästa EV</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var c in candidates)
+                                    {
+                                        bool isChecked = selectedAiKeys.Contains(c.Key);
+                                        bool disableUnchecked = !isChecked && selectedAiKeys.Count >= MaxSelectedAiMatches;
+
+                                        <tr class="@(isChecked ? "table-primary" : "")">
+                                            <td>
+                                                <input type="checkbox"
+                                                       class="form-check-input"
+                                                       checked="@isChecked"
+                                                       disabled="@(isAiScanning || disableUnchecked)"
+                                                       @onchange="e => ToggleAiSelection(c.Key, e)" />
+                                            </td>
+                                            <td class="small text-muted text-nowrap">
+                                                @(c.MatchDate.HasValue ? c.MatchDate.Value.ToString("dd/MM") : "-")
+                                            </td>
+                                            <td class="fw-bold">@c.HomeTeam - @c.AwayTeam</td>
+                                            <td class="small text-muted">@c.League</td>
+                                            <td>
+                                                <span class="badge bg-success">
+                                                    @c.BestPickLabel (@(c.BestEvPct >= 0 ? "+" : "")@c.BestEvPct.ToString("F1")%)
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+
+                    @if (aiScannerResults.Any())
+                    {
+                        <h6 class="fw-bold mb-2">Resultat från AI-skanner</h6>
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>Match</th>
+                                        <th>Liga</th>
+                                        <th>Modellens bästa EV</th>
+                                        <th>AI-speltips</th>
+                                        <th>Notering / Skäl</th>
+                                        <th>Status</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var item in aiScannerResults)
+                                    {
+                                        <tr>
+                                            <td class="fw-bold">@item.HomeTeam - @item.AwayTeam</td>
+                                            <td class="small text-muted">@item.League</td>
+                                            <td>
+                                                <span class="badge bg-success">
+                                                    @item.BestPickLabel (@(item.BestEvPct >= 0 ? "+" : "")@item.BestEvPct.ToString("F1")%)
+                                                </span>
+                                            </td>
+                                            <td>
+                                                @if (item.Insight is not null)
+                                                {
+                                                    <span class="badge bg-primary">@item.Insight.Pick</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-muted small">-</span>
+                                                }
+                                            </td>
+                                            <td class="small text-muted" style="max-width: 260px;">
+                                                @(string.IsNullOrWhiteSpace(item.ShortReason) ? "-" : item.ShortReason)
+                                            </td>
+                                            <td class="small">
+                                                @if (item.IsLoading)
+                                                {
+                                                    <span class="text-primary">Analyserar...</span>
+                                                }
+                                                else if (!string.IsNullOrWhiteSpace(item.ErrorMessage))
+                                                {
+                                                    <span class="text-danger">@item.ErrorMessage</span>
+                                                }
+                                                else if (item.FromCache)
+                                                {
+                                                    <span class="text-info">⚡ Från cache</span>
+                                                }
+                                                else if (item.Insight is not null)
+                                                {
+                                                    <span class="text-success">✅ Klar</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-muted">Väntar...</span>
+                                                }
+                                            </td>
+                                            <td class="text-end">
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-primary"
+                                                        disabled="@(item.Insight is null)"
+                                                        @onclick="() => selectedAiScanItem = item">
+                                                    Visa analys
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            @if (selectedAiScanItem?.Insight is not null)
+            {
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="mb-0 fw-bold">
+                            Detaljvy: @selectedAiScanItem.HomeTeam - @selectedAiScanItem.AwayTeam
+                        </h6>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => selectedAiScanItem = null">
+                            Stäng
+                        </button>
+                    </div>
+                    <MatchInsightCard Insight="@selectedAiScanItem.Insight"
+                                      IsLoading="false"
+                                      ErrorMessage="@selectedAiScanItem.ErrorMessage"
+                                      UsedExtraContext="@selectedAiScanItem.UsedExtraContext"
+                                      Edge="@selectedAiScanItem.Edge"
+                                      MarketLabel="@selectedAiScanItem.BestPickLabel"
+                                      OnRegenerate="@(() => RegenerateSingleAiScanItemAsync(selectedAiScanItem))" />
+                </div>
+            }
+        }
+        }
+        </div>
 
 @code {
     private string loadingStatusText = "Förbereder filer...";
@@ -1173,4 +1418,269 @@
         if (!State.ExpandedDays.Add(day))
             State.ExpandedDays.Remove(day);
     }
+
+    private sealed class AiScannerItem
+    {
+        public required string Key { get; init; }
+        public DateTime? MatchDate { get; init; }
+        public required string League { get; init; }
+        public required string HomeTeam { get; init; }
+        public required string AwayTeam { get; init; }
+        public required string BestPickLabel { get; init; }
+        public required double BestEvPct { get; init; }
+        public required MatchInsightRequest Request { get; init; }
+        public EdgeSummary? Edge { get; init; }
+
+        public bool IsLoading { get; set; }
+        public bool FromCache { get; set; }
+        public bool UsedExtraContext { get; set; }
+        public string? ErrorMessage { get; set; }
+        public MatchInsightResponse? Insight { get; set; }
+        public string? ShortReason { get; set; }
+    }
+
+    private const int MaxSelectedAiMatches = 10;
+    private const double MaxReasonableScannerEvPct = 35.0;
+    private bool hidePastMatchesInAiScanner = true;
+    private bool excludeExtremeEvOutliers = true;
+    private bool isAiScanning;
+    private string? aiScanStatus;
+    private CancellationTokenSource? aiScanCts;
+    private HashSet<string> selectedAiKeys = new(StringComparer.OrdinalIgnoreCase);
+    private List<AiScannerItem> aiScannerResults = new();
+    private AiScannerItem? selectedAiScanItem;
+
+    private void CancelAiScanner()
+    {
+        aiScanCts?.Cancel();
+        aiScanStatus = "Avbryter efter pågående anrop...";
+    }
+
+    private void ToggleAiSelection(string key, ChangeEventArgs e)
+    {
+        bool isChecked = e.Value is bool b && b;
+        if (isChecked)
+        {
+            if (selectedAiKeys.Count < MaxSelectedAiMatches)
+                selectedAiKeys.Add(key);
+        }
+        else
+        {
+            selectedAiKeys.Remove(key);
+        }
+    }
+
+    private void SelectTopCandidates(List<AiScannerItem> candidates, int count)
+    {
+        selectedAiKeys.Clear();
+        foreach (var c in candidates.Take(Math.Min(count, MaxSelectedAiMatches)))
+            selectedAiKeys.Add(c.Key);
+    }
+
+    private void ClearSelectedAiMatches() => selectedAiKeys.Clear();
+
+    private List<AiScannerItem> GetSelectableAiCandidates()
+    {
+        var list = new List<AiScannerItem>();
+        var today = DateTime.Today;
+
+        foreach (var row in State.ScannerRows)
+        {
+            if (string.IsNullOrWhiteSpace(row.League) ||
+                string.IsNullOrWhiteSpace(row.HomeTeam) ||
+                string.IsNullOrWhiteSpace(row.AwayTeam))
+                continue;
+
+            if (hidePastMatchesInAiScanner && row.MatchDate.HasValue && row.MatchDate.Value.Date < today)
+                continue;
+
+            if (!State.TeamsByLeague.TryGetValue(row.League, out var leagueTeams) || leagueTeams.Count == 0)
+                continue;
+
+            var home = leagueTeams.FirstOrDefault(t => t.Name == row.HomeTeam);
+            var away = leagueTeams.FirstOrDefault(t => t.Name == row.AwayTeam);
+            if (home is null || away is null)
+                continue;
+
+            double avgHome = leagueTeams.Average(t => t.HomeGoalsScoredAvg);
+            double avgAway = leagueTeams.Average(t => t.AwayGoalsScoredAvg);
+            var probs = PoissonService.CalculateProbabilities(home, away, avgHome, avgAway);
+
+            double? o1 = row.Odds1 > 1.0 ? row.Odds1 : null;
+            double? oX = row.OddsX > 1.0 ? row.OddsX : null;
+            double? o2 = row.Odds2 > 1.0 ? row.Odds2 : null;
+
+            var ev1 = o1.HasValue ? (probs.HomeWin * o1.Value) - 1 : double.NegativeInfinity;
+            var evX = oX.HasValue ? (probs.Draw * oX.Value) - 1 : double.NegativeInfinity;
+            var ev2 = o2.HasValue ? (probs.AwayWin * o2.Value) - 1 : double.NegativeInfinity;
+
+            double bestEv = Math.Max(ev1, Math.Max(evX, ev2));
+            if (double.IsNegativeInfinity(bestEv))
+                continue;
+
+            double bestEvPct = bestEv * 100.0;
+            if (excludeExtremeEvOutliers && bestEvPct > MaxReasonableScannerEvPct)
+                continue;
+
+            string bestLabel;
+            double bestModelProb;
+            double? bestOdds;
+
+            if (bestEv == ev1)
+            {
+                bestLabel = "1X2 · Hemmavinst";
+                bestModelProb = probs.HomeWin;
+                bestOdds = o1;
+            }
+            else if (bestEv == evX)
+            {
+                bestLabel = "1X2 · Oavgjort";
+                bestModelProb = probs.Draw;
+                bestOdds = oX;
+            }
+            else
+            {
+                bestLabel = "1X2 · Bortavinst";
+                bestModelProb = probs.AwayWin;
+                bestOdds = o2;
+            }
+
+            var edge = EdgeCalculator.Calculate(
+                modelProb: bestModelProb,
+                odds: bestOdds,
+                marketGroupOdds: new[] { o1, oX, o2 });
+
+            var req = MatchInsightRequestFactory.ForFootball(
+                row.League,
+                home.Name,
+                away.Name,
+                probs,
+                extraMatchContext);
+
+            string key = $"{row.League}|{home.Name}|{away.Name}|{row.MatchDate:yyyyMMdd}";
+
+            list.Add(new AiScannerItem
+            {
+                Key = key,
+                MatchDate = row.MatchDate,
+                League = row.League,
+                HomeTeam = home.Name,
+                AwayTeam = away.Name,
+                BestPickLabel = bestLabel,
+                BestEvPct = bestEvPct,
+                Request = req,
+                Edge = edge
+            });
+        }
+
+        return list
+            .OrderByDescending(x => x.BestEvPct)
+            .ToList();
+    }
+
+    private async Task RunAiScannerAsync()
+    {
+        if (isAiScanning) return;
+
+        var selected = GetSelectableAiCandidates()
+            .Where(c => selectedAiKeys.Contains(c.Key))
+            .Take(MaxSelectedAiMatches)
+            .ToList();
+
+        if (selected.Count == 0)
+        {
+            aiScanStatus = "Välj minst 1 match i listan ovan.";
+            return;
+        }
+
+        aiScanCts?.Dispose();
+        aiScanCts = new CancellationTokenSource();
+        var ct = aiScanCts.Token;
+
+        isAiScanning = true;
+        selectedAiScanItem = null;
+        aiScannerResults = selected;
+
+        int done = 0;
+        try
+        {
+            foreach (var item in aiScannerResults)
+            {
+                if (ct.IsCancellationRequested)
+                {
+                    aiScanStatus = $"Stoppad efter {done} av {aiScannerResults.Count} matcher.";
+                    break;
+                }
+
+                if (InsightSession.TryRestore(item.Request))
+                {
+                    item.Insight = InsightSession.Insight;
+                    item.ShortReason = BuildShortReason(item.Insight);
+                    item.UsedExtraContext = InsightSession.UsedExtraContext;
+                    item.FromCache = true;
+                    done++;
+                    aiScanStatus = $"Analyserar... ({done}/{aiScannerResults.Count})";
+                    await InvokeAsync(StateHasChanged);
+                    continue;
+                }
+
+                item.IsLoading = true;
+                aiScanStatus = $"Hämtar AI-analys för {item.HomeTeam} - {item.AwayTeam} ({done + 1}/{aiScannerResults.Count})...";
+                await InvokeAsync(StateHasChanged);
+
+                await InsightSession.RunAsync(item.Request, () => InvokeAsync(StateHasChanged));
+
+                item.IsLoading = false;
+                item.Insight = InsightSession.Insight;
+                item.ShortReason = BuildShortReason(item.Insight);
+                item.ErrorMessage = InsightSession.ErrorMessage;
+                item.UsedExtraContext = InsightSession.UsedExtraContext;
+                done++;
+                await InvokeAsync(StateHasChanged);
+            }
+
+            if (!ct.IsCancellationRequested)
+            {
+                aiScanStatus = $"Klar! Analyserade {done} av {aiScannerResults.Count} valda matcher.";
+            }
+        }
+        finally
+        {
+            isAiScanning = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private static string BuildShortReason(MatchInsightResponse? insight)
+    {
+        if (insight is null) return "-";
+        var source = !string.IsNullOrWhiteSpace(insight.Caveat)
+            ? insight.Caveat
+            : insight.KeyFactors.FirstOrDefault()?.Text ?? insight.Headline;
+
+        if (string.IsNullOrWhiteSpace(source)) return "-";
+        source = source.Trim();
+        return source.Length <= 90 ? source : source[..87] + "...";
+    }
+
+    private async Task RegenerateSingleAiScanItemAsync(AiScannerItem item)
+    {
+        item.IsLoading = true;
+        item.FromCache = false;
+        item.ErrorMessage = null;
+        await InvokeAsync(StateHasChanged);
+
+        await InsightSession.RunAsync(
+            item.Request,
+            () => InvokeAsync(StateHasChanged),
+            forceRefresh: true);
+
+        item.IsLoading = false;
+        item.Insight = InsightSession.Insight;
+        item.ShortReason = BuildShortReason(item.Insight);
+        item.ErrorMessage = InsightSession.ErrorMessage;
+        item.UsedExtraContext = InsightSession.UsedExtraContext;
+        await InvokeAsync(StateHasChanged);
+    }
+
 }

@@ -54,15 +54,17 @@
                 <div class="row g-2 align-items-end">
                     <div class="col-md-3">
                         <label class="form-label small fw-bold">Spelare 1</label>
-                        <input list="tennis-players" class="form-control" placeholder="Sök spelare..." @bind="selectedPlayer1" />
+                        <input list="tennis-players" class="form-control" placeholder="Sök spelare..."
+                               @bind="selectedPlayer1" @bind:after="OnSelectionOrFormatChanged" />
                     </div>
                     <div class="col-md-3">
                         <label class="form-label small fw-bold">Spelare 2</label>
-                        <input list="tennis-players" class="form-control" placeholder="Sök spelare..." @bind="selectedPlayer2" />
+                        <input list="tennis-players" class="form-control" placeholder="Sök spelare..."
+                               @bind="selectedPlayer2" @bind:after="OnSelectionOrFormatChanged" />
                     </div>
                     <div class="col-md-2">
                         <label class="form-label small fw-bold">Underlag</label>
-                        <select class="form-select" @bind="selectedSurface">
+                        <select class="form-select" @bind="selectedSurface" @bind:after="OnSelectionOrFormatChanged">
                             <option value="Hard">Hard</option>
                             <option value="Clay">Clay (Grus)</option>
                             <option value="Grass">Grass (Gräs)</option>
@@ -70,13 +72,36 @@
                     </div>
                     <div class="col-md-2">
                         <label class="form-label small fw-bold">Format</label>
-                        <select class="form-select" @bind="selectedBestOf">
+                        <select class="form-select" @bind="selectedBestOf" @bind:after="OnSelectionOrFormatChanged">
                             <option value="3">Bäst av 3</option>
                             <option value="5">Bäst av 5 (GS)</option>
                         </select>
                     </div>
                     <div class="col-md-2">
                         <button type="button" class="btn btn-primary w-100 fw-bold" @onclick="CalculateMatch">Beräkna + AI</button>
+                    </div>
+                </div>
+
+                <div class="row g-2 align-items-end mt-2">
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-bold mb-1">Valfritt Odds 1</label>
+                        <input type="number" step="0.01" min="1.01" class="form-control form-control-sm"
+                               @bind="manualOdds1" @bind:after="RecalculateEdge" />
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-bold mb-1">Valfritt Odds 2</label>
+                        <input type="number" step="0.01" min="1.01" class="form-control form-control-sm"
+                               @bind="manualOdds2" @bind:after="RecalculateEdge" />
+                    </div>
+                    <div class="col-md-8 small text-muted">
+                        @if (matchedRowOdds is not null)
+                        {
+                            <span>Hämtade odds från skannerlistan: <strong>@matchedRowOdds.Value.Odds1.ToString("F2")</strong> / <strong>@matchedRowOdds.Value.Odds2.ToString("F2")</strong></span>
+                        }
+                        else
+                        {
+                            <span>Fyll i odds för Spelare 1 och 2 (eller lägg in matchen i skannern) för no-vig Edge &amp; EV.</span>
+                        }
                     </div>
                 </div>
 
@@ -164,7 +189,10 @@
                     <MatchInsightCard Insight="@InsightSession.Insight"
                                       IsLoading="@InsightSession.IsLoading"
                                       ErrorMessage="@InsightSession.ErrorMessage"
-                                      OnRegenerate="GenerateMatchInsight" />
+                                      UsedExtraContext="@InsightSession.UsedExtraContext"
+                                      Edge="@currentEdge"
+                                      MarketLabel="@($"Matchvinnare · {calcP1?.Name}")"
+                                      OnRegenerate="@(() => RunInsightAsync(forceRefresh: true))" />
                 }
             </div>
         </div>
@@ -193,15 +221,15 @@
                             </select>
                         </div>
                         <div class="col-md-2">
-                            <input list="tennis-players" class="form-control form-control-sm" placeholder="Spelare 1" @bind="row.Player1" />
+                            <input list="tennis-players" class="form-control form-control-sm" placeholder="Spelare 1" @bind="row.Player1" @bind:after="RecalculateEdge" />
                         </div>
                         <div class="col-md-2">
-                            <input list="tennis-players" class="form-control form-control-sm" placeholder="Spelare 2" @bind="row.Player2" />
+                            <input list="tennis-players" class="form-control form-control-sm" placeholder="Spelare 2" @bind="row.Player2" @bind:after="RecalculateEdge" />
                         </div>
                         <div class="col-md-2">
                             <div class="input-group input-group-sm">
-                                <span class="input-group-text">1</span><input type="number" step="0.01" class="form-control" @bind="row.Odds1" />
-                                <span class="input-group-text">2</span><input type="number" step="0.01" class="form-control" @bind="row.Odds2" />
+                                <span class="input-group-text">1</span><input type="number" step="0.01" class="form-control" @bind="row.Odds1" @bind:after="RecalculateEdge" />
+                                <span class="input-group-text">2</span><input type="number" step="0.01" class="form-control" @bind="row.Odds2" @bind:after="RecalculateEdge" />
                             </div>
                         </div>
                         <div class="col-md-3">
@@ -273,6 +301,11 @@
     private TennisPlayerStats? calcP2;
     private string? extraMatchContext;
 
+    private double? manualOdds1;
+    private double? manualOdds2;
+    private EdgeSummary? currentEdge;
+    private (double Odds1, double Odds2)? matchedRowOdds;
+
     private List<TennisScannerRow> scannerRows = new();
     private List<TennisScannerResult> scannedResults = new();
 
@@ -281,9 +314,78 @@
         for (int i = 0; i < 3; i++) AddScannerRow();
     }
 
+    private MatchInsightRequest? BuildMatchInsightRequest()
+    {
+        if (calcResult is null || calcP1 is null || calcP2 is null)
+            return null;
+
+        return MatchInsightRequestFactory.ForTennis(
+            selectedSurface,
+            selectedBestOf,
+            calcP1,
+            calcP2,
+            calcResult,
+            extraMatchContext);
+    }
+
+    private (double Odds1, double Odds2)? FindMatchedOdds()
+    {
+        if (string.IsNullOrWhiteSpace(selectedPlayer1) || string.IsNullOrWhiteSpace(selectedPlayer2))
+            return null;
+
+        var row = scannerRows.FirstOrDefault(r =>
+            r.Player1.Equals(selectedPlayer1, StringComparison.OrdinalIgnoreCase) &&
+            r.Player2.Equals(selectedPlayer2, StringComparison.OrdinalIgnoreCase));
+
+        if (row is not null && row.Odds1 > 1.0 && row.Odds2 > 1.0)
+            return (row.Odds1, row.Odds2);
+
+        var reversed = scannerRows.FirstOrDefault(r =>
+            r.Player1.Equals(selectedPlayer2, StringComparison.OrdinalIgnoreCase) &&
+            r.Player2.Equals(selectedPlayer1, StringComparison.OrdinalIgnoreCase));
+
+        if (reversed is not null && reversed.Odds1 > 1.0 && reversed.Odds2 > 1.0)
+            return (reversed.Odds2, reversed.Odds1);
+
+        return null;
+    }
+
+    private void RecalculateEdge()
+    {
+        matchedRowOdds = FindMatchedOdds();
+
+        if (calcResult is null)
+        {
+            currentEdge = null;
+            return;
+        }
+
+        double? odds1 = manualOdds1 > 1.0 ? manualOdds1 : matchedRowOdds?.Odds1;
+        double? odds2 = manualOdds2 > 1.0 ? manualOdds2 : matchedRowOdds?.Odds2;
+
+        currentEdge = EdgeCalculator.Calculate(
+            modelProb: calcResult.Player1Win,
+            odds: odds1,
+            marketGroupOdds: new[] { odds1, odds2 }
+        );
+    }
+
+    private void OnSelectionOrFormatChanged()
+    {
+        RecalculateEdge();
+
+        var request = BuildMatchInsightRequest();
+        if (request is not null)
+        {
+            InsightSession.TryRestore(request);
+        }
+    }
+
     private async Task HandleFileSelected(InputFileChangeEventArgs e)
     {
         InsightSession.Reset();
+        currentEdge = null;
+        matchedRowOdds = null;
         isLoading = true;
         errorMessage = null;
         calcResult = null;
@@ -315,34 +417,37 @@
         {
             InsightSession.Reset();
             calcResult = TennisMarkov.CalculateProbabilities(calcP1, calcP2, tourAverages, selectedSurface, selectedBestOf);
+            RecalculateEdge();
 
             // Visa Markov/Elo-siffrorna direkt och starta AI-analysen i bakgrunden
-            _ = GenerateMatchInsight();
+            _ = RunInsightAsync();
         }
     }
 
-
-    private async Task GenerateMatchInsight()
+    private async Task RunInsightAsync(bool forceRefresh = false)
     {
-        if (calcResult is null || calcP1 is null || calcP2 is null)
+        var request = BuildMatchInsightRequest();
+        if (request is null)
         {
             InsightSession.Reset();
             return;
         }
 
-        var request = MatchInsightRequestFactory.ForTennis(
-            selectedSurface,
-            selectedBestOf,
-            calcP1,
-            calcP2,
-            calcResult,
-            extraMatchContext);
+        RecalculateEdge();
 
-        await InsightSession.RunAsync(request, () => InvokeAsync(StateHasChanged));
+        await InsightSession.RunAsync(
+            request,
+            () => InvokeAsync(StateHasChanged),
+            forceRefresh: forceRefresh);
     }
 
     private void AddScannerRow() => scannerRows.Add(new TennisScannerRow());
-    private void RemoveScannerRow(TennisScannerRow row) => scannerRows.Remove(row);
+
+    private void RemoveScannerRow(TennisScannerRow row)
+    {
+        scannerRows.Remove(row);
+        RecalculateEdge();
+    }
 
     private void RunScanner()
     {
@@ -382,6 +487,7 @@
         }
 
         scannedResults = scannedResults.OrderByDescending(r => r.EV).ToList();
+        RecalculateEdge();
     }
 
     private static string FormatFairOdds(double prob) => prob > 0.001 ? (1.0 / prob).ToString("F2") : "-";

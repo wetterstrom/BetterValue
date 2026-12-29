@@ -34,7 +34,11 @@
         {
             var isPositive = (Edge.EdgePercentPoints ?? 0) >= 2;
             var edgeClass = isPositive ? "text-success" : "text-light";
-            <div class="d-flex flex-wrap gap-3 small mb-3 p-2 rounded border border-secondary-subtle bg-dark text-light">
+            <div class="d-flex flex-wrap align-items-center gap-3 small mb-3 p-2 rounded border border-secondary-subtle bg-dark text-light">
+                @if (!string.IsNullOrWhiteSpace(MarketLabel))
+                {
+                    <span class="badge bg-primary text-white">@MarketLabel</span>
+                }
                 <span>Marknad (no-vig): <strong class="text-white">@(((Edge.FairProbNoVig ?? Edge.ImpliedProb.Value) * 100).ToString("F1"))%</strong></span>
                 <span class="@edgeClass">Edge: <strong>@((Edge.EdgePercentPoints ?? 0).ToString("+0.0;-0.0;0.0")) pp</strong></span>
                 <span class="@edgeClass">EV: <strong>@((Edge.ExpectedValuePct ?? 0).ToString("+0.0;-0.0;0.0"))%</strong></span>
@@ -49,7 +53,7 @@
         {
             <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
                 <h5 class="mb-0 text-white">@Insight.Headline</h5>
-                <span class="badge bg-primary text-white">Speltips: @Insight.Pick</span>
+                <span class="badge bg-primary text-white flex-shrink-0">Speltips: @Insight.Pick</span>
             </div>
 
             @if (Insight.KeyFactors.Count > 0)
@@ -81,5 +85,6 @@
     [Parameter] public string? ErrorMessage { get; set; }
     [Parameter] public bool UsedExtraContext { get; set; }
     [Parameter] public EdgeSummary? Edge { get; set; }
+    [Parameter] public string? MarketLabel { get; set; }
     [Parameter] public EventCallback OnRegenerate { get; set; }
 }

@@ -395,6 +395,7 @@
                                   ErrorMessage="@InsightSession.ErrorMessage"
                                   UsedExtraContext="@InsightSession.UsedExtraContext"
                                   Edge="@currentEdge"
+                                  MarketLabel="@($"Moneyline · {State.SelectedHomeTeam}")"
                                   OnRegenerate="@(() => RunInsightAsync(forceRefresh: true))" />
             }
         }
