@@ -321,8 +321,8 @@
                 </label>
                 <textarea class="form-control form-control-sm"
                           rows="2"
-                          placeholder="Ex: CBJ saknar ordinarie back, MTL spelar med backup..."
-                          @bind="extraMatchContext"></textarea>
+                          @bind="extraMatchContext"
+                          @bind:after="OnSelectionOrContextChanged"></textarea>
             </div>
 
             <button type="button" class="btn-premium-blue w-100 fw-bold py-2 mb-4" @onclick="CalculateMatch">
@@ -395,7 +395,7 @@
                                   ErrorMessage="@InsightSession.ErrorMessage"
                                   UsedExtraContext="@InsightSession.UsedExtraContext"
                                   Edge="@currentEdge"
-                                  MarketLabel="@($"Moneyline · {State.SelectedHomeTeam}")"
+                                  MarketLabel="@currentMarketLabel"
                                   OnRegenerate="@(() => RunInsightAsync(forceRefresh: true))" />
             }
         }
@@ -416,6 +416,7 @@
     private double? manualOdds2;
     private EdgeSummary? currentEdge;
     private (double Odds1, double Odds2)? matchedRowOdds;
+    private string? currentMarketLabel;
 
     private string GetLeagueLabel() => State.SelectedLeague switch
     {
@@ -456,6 +457,7 @@
         InsightSession.Reset();
         currentEdge = null;
         matchedRowOdds = null;
+        currentMarketLabel = null;
         State.Clear();
         for (int i = 0; i < 3; i++) AddScannerRow();
     }
@@ -479,6 +481,17 @@
             extraMatchContext);
     }
 
+    private void OnSelectionOrContextChanged()
+    {
+        RecalculateEdge();
+
+        var request = BuildMatchInsightRequest();
+        if (request is not null)
+        {
+            InsightSession.TryRestore(request);
+        }
+    }
+
     private void RecalculateEdge()
     {
         matchedRowOdds = FindMatchedMoneylineOdds();
@@ -486,16 +499,25 @@
         if (State.CalcResult is null)
         {
             currentEdge = null;
+            currentMarketLabel = null;
             return;
         }
 
-        double? odds1 = manualOdds1 > 1.0 ? manualOdds1 : matchedRowOdds?.Odds1;
-        double? odds2 = manualOdds2 > 1.0 ? manualOdds2 : matchedRowOdds?.Odds2;
+        double? homeOdds = manualOdds1 > 1.0 ? manualOdds1 : matchedRowOdds?.Odds1;
+        double? awayOdds = manualOdds2 > 1.0 ? manualOdds2 : matchedRowOdds?.Odds2;
+
+        double evHome = homeOdds.HasValue ? (State.CalcResult.HomeMoneyline * homeOdds.Value) - 1 : double.NegativeInfinity;
+        double evAway = awayOdds.HasValue ? (State.CalcResult.AwayMoneyline * awayOdds.Value) - 1 : double.NegativeInfinity;
+
+        bool pickAway = evAway > evHome;
+        currentMarketLabel = pickAway
+            ? $"Moneyline · {State.SelectedAwayTeam}"
+            : $"Moneyline · {State.SelectedHomeTeam}";
 
         currentEdge = EdgeCalculator.Calculate(
-            modelProb: State.CalcResult.HomeMoneyline,
-            odds: odds1,
-            marketGroupOdds: new[] { odds1, odds2 }
+            modelProb: pickAway ? State.CalcResult.AwayMoneyline : State.CalcResult.HomeMoneyline,
+            odds: pickAway ? awayOdds : homeOdds,
+            marketGroupOdds: new[] { homeOdds, awayOdds }
         );
     }
 

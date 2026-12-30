@@ -206,7 +206,8 @@
                 <textarea class="form-control form-control-sm"
                           rows="2"
                           placeholder="Ex: Hemmalaget saknar ordinarie mittback, bortalaget roterar efter CL..."
-                          @bind="extraMatchContext"></textarea>
+                          @bind="extraMatchContext"
+                          @bind:after="OnExtraContextChanged"></textarea>
             </div>
 
             @if (State.CalcResult != null)
@@ -463,7 +464,7 @@
                                   ErrorMessage="@InsightSession.ErrorMessage"
                                   UsedExtraContext="@InsightSession.UsedExtraContext"
                                   Edge="@currentEdge"
-                                  MarketLabel="@(State.ActiveTab == "overunder" ? "Ö/U 2,5 · Över" : "1X2 · Hemmavinst")"
+                                  MarketLabel="@currentMarketLabel" 
                                   OnRegenerate="@(() => RunInsightAsync(forceRefresh: true))" />
             }
         }
@@ -869,8 +870,15 @@
                                                        disabled="@(isAiScanning || disableUnchecked)"
                                                        @onchange="e => ToggleAiSelection(c.Key, e)" />
                                             </td>
-                                            <td class="small text-muted text-nowrap">
-                                                @(c.MatchDate.HasValue ? c.MatchDate.Value.ToString("dd/MM") : "-")
+                                            <td class="small text-nowrap">
+                                                @if (c.MatchDate.HasValue)
+                                                {
+                                                    <span class="text-muted">@c.MatchDate.Value.ToString("dd/MM")</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-warning text-dark">Okänt datum</span>
+                                                }
                                             </td>
                                             <td class="fw-bold">@c.HomeTeam - @c.AwayTeam</td>
                                             <td class="small text-muted">@c.League</td>
@@ -998,6 +1006,7 @@
     private bool isScannedResultsOpen = true;
     private string? extraMatchContext;
     private EdgeSummary? currentEdge;
+    private string? currentMarketLabel;
 
     protected override void OnInitialized()
     {
@@ -1027,6 +1036,7 @@
         if (State.CalcResult is null)
         {
             currentEdge = null;
+            currentMarketLabel = null;
             return;
         }
 
@@ -1035,9 +1045,14 @@
             double? overOdds = State.OddsO25 > 1.0 ? State.OddsO25 : null;
             double? underOdds = State.OddsU25 > 1.0 ? State.OddsU25 : null;
 
+            double evOver = overOdds.HasValue ? (State.CalcResult.Over25 * overOdds.Value) - 1 : double.NegativeInfinity;
+            double evUnder = underOdds.HasValue ? (State.CalcResult.Under25 * underOdds.Value) - 1 : double.NegativeInfinity;
+
+            bool pickUnder = evUnder > evOver;
+            currentMarketLabel = pickUnder ? "Ö/U 2,5 · Under" : "Ö/U 2,5 · Över";
             currentEdge = EdgeCalculator.Calculate(
-                modelProb: State.CalcResult.Over25,
-                odds: overOdds,
+                modelProb: pickUnder ? State.CalcResult.Under25 : State.CalcResult.Over25,
+                odds: pickUnder ? underOdds : overOdds,
                 marketGroupOdds: new[] { overOdds, underOdds }
             );
         }
@@ -1047,11 +1062,27 @@
             double? oddsX = State.OddsX > 1.0 ? State.OddsX : null;
             double? odds2 = State.Odds2 > 1.0 ? State.Odds2 : null;
 
-            currentEdge = EdgeCalculator.Calculate(
-                modelProb: State.CalcResult.HomeWin,
-                odds: odds1,
-                marketGroupOdds: new[] { odds1, oddsX, odds2 }
-            );
+            double ev1 = odds1.HasValue ? (State.CalcResult.HomeWin * odds1.Value) - 1 : double.NegativeInfinity;
+            double evX = oddsX.HasValue ? (State.CalcResult.Draw * oddsX.Value) - 1 : double.NegativeInfinity;
+            double ev2 = odds2.HasValue ? (State.CalcResult.AwayWin * odds2.Value) - 1 : double.NegativeInfinity;
+
+            double bestEv = Math.Max(ev1, Math.Max(evX, ev2));
+
+            if (bestEv == evX)
+            {
+                currentMarketLabel = "1X2 · Oavgjort";
+                currentEdge = EdgeCalculator.Calculate(State.CalcResult.Draw, oddsX, new[] { odds1, oddsX, odds2 });
+            }
+            else if (bestEv == ev2)
+            {
+                currentMarketLabel = "1X2 · Bortavinst";
+                currentEdge = EdgeCalculator.Calculate(State.CalcResult.AwayWin, odds2, new[] { odds1, oddsX, odds2 });
+            }
+            else
+            {
+                currentMarketLabel = "1X2 · Hemmavinst";
+                currentEdge = EdgeCalculator.Calculate(State.CalcResult.HomeWin, odds1, new[] { odds1, oddsX, odds2 });
+            }
         }
     }
 
@@ -1681,6 +1712,20 @@
         item.ErrorMessage = InsightSession.ErrorMessage;
         item.UsedExtraContext = InsightSession.UsedExtraContext;
         await InvokeAsync(StateHasChanged);
+    }
+
+    private void OnExtraContextChanged()
+    {
+        foreach (var item in aiScannerResults)
+        {
+            item.FromCache = false;
+        }
+
+        var request = BuildMatchInsightRequest();
+        if (request is not null)
+        {
+            InsightSession.TryRestore(request);
+        }
     }
 
 }

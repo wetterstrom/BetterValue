@@ -111,8 +111,8 @@
                     </label>
                     <textarea class="form-control form-control-sm"
                               rows="2"
-                              placeholder="Ex: Spelare 1 spelade 3-setare igår, Spelare 2 kommer från skadeuppehåll..."
-                              @bind="extraMatchContext"></textarea>
+                              @bind="extraMatchContext"
+                              @bind:after="OnSelectionOrFormatChanged"></textarea>
                 </div>
 
                 @if (calcResult != null && calcP1 != null && calcP2 != null)
@@ -191,7 +191,7 @@
                                       ErrorMessage="@InsightSession.ErrorMessage"
                                       UsedExtraContext="@InsightSession.UsedExtraContext"
                                       Edge="@currentEdge"
-                                      MarketLabel="@($"Matchvinnare · {calcP1?.Name}")"
+                                      MarketLabel="@currentMarketLabel"
                                       OnRegenerate="@(() => RunInsightAsync(forceRefresh: true))" />
                 }
             </div>
@@ -308,6 +308,7 @@
 
     private List<TennisScannerRow> scannerRows = new();
     private List<TennisScannerResult> scannedResults = new();
+    private string? currentMarketLabel;
 
     protected override void OnInitialized()
     {
@@ -354,19 +355,28 @@
     {
         matchedRowOdds = FindMatchedOdds();
 
-        if (calcResult is null)
+        if (calcResult is null || calcP1 is null || calcP2 is null)
         {
             currentEdge = null;
+            currentMarketLabel = null;
             return;
         }
 
-        double? odds1 = manualOdds1 > 1.0 ? manualOdds1 : matchedRowOdds?.Odds1;
-        double? odds2 = manualOdds2 > 1.0 ? manualOdds2 : matchedRowOdds?.Odds2;
+        double? o1 = manualOdds1 > 1.0 ? manualOdds1 : matchedRowOdds?.Odds1;
+        double? o2 = manualOdds2 > 1.0 ? manualOdds2 : matchedRowOdds?.Odds2;
+
+        double ev1 = o1.HasValue ? (calcResult.Player1Win * o1.Value) - 1 : double.NegativeInfinity;
+        double ev2 = o2.HasValue ? (calcResult.Player2Win * o2.Value) - 1 : double.NegativeInfinity;
+
+        bool pickP2 = ev2 > ev1;
+        currentMarketLabel = pickP2
+            ? $"Matchvinnare · {calcP2.Name}"
+            : $"Matchvinnare · {calcP1.Name}";
 
         currentEdge = EdgeCalculator.Calculate(
-            modelProb: calcResult.Player1Win,
-            odds: odds1,
-            marketGroupOdds: new[] { odds1, odds2 }
+            modelProb: pickP2 ? calcResult.Player2Win : calcResult.Player1Win,
+            odds: pickP2 ? o2 : o1,
+            marketGroupOdds: new[] { o1, o2 }
         );
     }
 
@@ -381,10 +391,12 @@
         }
     }
 
+
     private async Task HandleFileSelected(InputFileChangeEventArgs e)
     {
         InsightSession.Reset();
         currentEdge = null;
+        currentMarketLabel = null;
         matchedRowOdds = null;
         isLoading = true;
         errorMessage = null;

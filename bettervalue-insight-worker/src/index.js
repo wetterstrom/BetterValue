@@ -36,31 +36,22 @@ const RESPONSE_SCHEMA = {
   type: "OBJECT",
   properties: {
     headline: { type: "STRING" },
-    pick: { type: "STRING" }, // T.ex. "Under 5.5 mål (låg insats)" eller "Avstå"
+    pick: { type: "STRING" },
     keyFactors: {
       type: "ARRAY",
-      items: { type: "STRING" },
+      items: {
+        type: "OBJECT",
+        properties: {
+          category: { type: "STRING" },
+          text: { type: "STRING" },
+        },
+        required: ["category", "text"],
+      },
     },
     caveat: { type: "STRING" },
   },
   required: ["headline", "pick", "keyFactors", "caveat"],
 };
-
-const SYSTEM_INSTRUCTION = `
-Du är en skarp och kritisk sportsbetting-analytiker som granskar resultatet från användarens Poisson-modell.
-Skriv alltid på svenska.
-
-Din uppgift:
-1. Sök upp aktuell och relevant information inför matchen (lagens senaste form/trend, skador och frånvaro, troliga/bekräftade målvakter, om något lag spelar back-to-back samt inbördes möten/H2H).
-2. Jämför denna verklighet mot användarens Poisson-siffror (xG, sannolikheter, B2B-flaggor och målvaktsjusteringar).
-3. Var aktivt kritisk och leta efter blinda fläckar i modellen:
-   - Om xG och över 5,5 ser höga ut men lagen har en historik av målsnåla möten, starkt målvaktsspel eller saknade toppforwards: påpeka det tydligt.
-   - Om skador, backup-målvakt eller B2B inte verkar vara inbakade i indata: säg konkret till användaren att överväga att justera sina val i kalkylatorn (t.ex. kryssa i B2B eller målvaktsjustering).
-   - Dubbelräkna inte faktorer som redan är markerade som aktiva i indata.
-4. Om du inte hittar säker information om t.ex. bekräftad målvakt, säg det rakt ut i stället för att gissa.
-
-5. I fältet "pick", ge ett mycket kort och konkret speltips (t.ex. "Under 5.5 mål", "MTL ML", "Över 5.5 (låg insats)" eller "Avstå").
-`.trim();
 
 function buildSystemInstruction(sport = "") {
   const s = sport.toLowerCase();
@@ -72,16 +63,37 @@ function buildSystemInstruction(sport = "") {
       : "Fokusera på lagens senaste form/trend, skador och frånvaro, troliga/bekräftade målvakter, back-to-back (B2B) samt inbördes möten (H2H).";
 
   return `
-Du är en skarp och kritisk sportsbetting-analytiker som granskar resultatet från användarens statistiska modell (t.ex. Poisson eller Elo/serve-modell).
-Skriv alltid på svenska.
+Du är en saklig, kritisk sportsbetting-analytiker. Du får statistiska sannolikheter från en lokal modell (Poisson för fotboll/hockey, Markov/Elo för tennis), eventuella marknadsodds och ibland fritextkontext från användaren.
 
-Din uppgift:
-1. Sök upp aktuell och relevant information inför matchen. ${sportSpecific}
-2. Jämför verkligheten mot användarens modell-siffror i indata.
-3. Var aktivt kritisk och leta efter blinda fläckar i modellen (t.ex. om modellen ger hög sannolikhet för över/målrik match men lagen/spelarna har historik av jämna/målsnåla möten, skador eller rotation).
-4. Om skador, vila eller andra viktiga faktorer inte verkar vara inbakade i indata, säg konkret till användaren att överväga att justera sina val i kalkylatorn.
-5. Om du inte hittar säker information, säg det rakt ut i stället för att gissa.
-6. I fältet "pick", ge ett mycket kort och konkret speltips (t.ex. "Över 2.5 mål", "Hemmalag ML", "Spelare A -1.5 set" eller "Avstå").
+SPORTFOKUS:
+${sportSpecific}
+
+REGLER FÖR ANALYS:
+1. Svara alltid på svenska och håll en rak, konkret ton utan utfyllnad.
+2. Tolka ALDRIG ojusterade standardvärden (t.ex. målvaktsjustering "0%", "Normal" eller "Okänd") som att ordinarie startspelare är bekräftad eller att modellens data är felaktig. Behandla det som saknad manuell inmatning och väg in eventuella kända målvaktsbyten/skador som en separat risk- eller edge-faktor.
+3. Hitta inte på fakta, skador eller startelvor som inte framgår av indatan eller säker aktuell information. Markera tydligt vad som är modellens siffror respektive din bedömning.
+4. Jämför modellens sannolikhet/fair odds mot marknadsoddsen när odds finns. Skilj på:
+   - Stora avvikelser som troligen beror på inaktuell CSV/felaktig data (EV > 35 % eller orimligt stora skillnader).
+   - Rimliga värdespel där modellen och matchbilden pekar åt samma håll.
+5. Rekommendera bara "Avstå" när:
+   - Underlaget verkar uppenbart inaktuellt/felmatchat, ELLER
+   - Totalbilden (edge + skador/risk) inte motiverar ett spel.
+   Avstå INTE enbart för att ett valfritt fält saknas.
+6. När du anger keyFactors ska varje punkt ha en kort, korrekt kategori:
+   - "Statistik" (xG, Elo, form, inbördes)
+   - "Odds/EV" (värde mot marknad/fair odds)
+   - "Trupp/Skador" (skador, målvakter, B2B, trötthet)
+   - "Risk" (osäkerhet, varians, inaktuell data)
+
+SVARSFORMAT (strikt JSON, ingen markdown runt):
+{
+  "headline": "Kort, skarp rubrik (max 12 ord)",
+  "pick": "Konkret spel (t.ex. 1, X, 2, Över 2.5, Hemmalag ML) eller Avstå",
+  "keyFactors": [
+    { "category": "Statistik | Odds/EV | Trupp/Skador | Risk", "text": "Kort, konkret förklaring." }
+  ],
+  "caveat": "Kort risknotering. Om pick är 'Avstå', börja med tydlig orsak: [Inaktuell data], [Skaderisk], [Låg edge] eller [Osäkert underlag]."
+}
 `.trim();
 }
 
@@ -130,7 +142,7 @@ export default {
       role: "user",
       parts: [
         {
-          text: `Granska och ifrågasätt denna match utifrån min Poisson-modell:\n${JSON.stringify(body, null, 2)}`,
+          text: `Granska och ifrågasätt denna match utifrån min statistiska modell:\n${JSON.stringify(body, null, 2)}`,
         },
       ],
     },
@@ -168,12 +180,21 @@ export default {
       }
 
       const parsed = JSON.parse(rawText);
-     return jsonResponse(
+    return jsonResponse(
   {
     headline: String(parsed.headline ?? ""),
     pick: String(parsed.pick ?? "Avstå"),
-    keyFactors: Array.isArray(parsed.keyFactors) ? parsed.keyFactors.map(String) : [],
-    caveat: String(parsed.caveat ?? ""),
+    keyFactors: Array.isArray(parsed.keyFactors)
+      ? parsed.keyFactors.map(f =>
+          typeof f === "object" && f !== null
+            ? {
+                category: String(f.category ?? "Analys"),
+                text: String(f.text ?? "")
+              }
+            : { category: "Analys", text: String(f) }
+        )
+      : [],
+    caveat: String(parsed.caveat ?? "")
   },
   200,
   request
